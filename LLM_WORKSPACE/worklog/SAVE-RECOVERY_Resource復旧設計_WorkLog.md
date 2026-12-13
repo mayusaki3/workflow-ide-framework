@@ -239,6 +239,12 @@
 - RootUnavailableは都度導出値であり、永続状態ではない。既存方式維持を推奨するが利用者未承認。現行Availableはファイル存在・種別確認であり検証成功を保証しない。
 - 次の判断はInspectorの非破壊契約。仕様本文・テスト仕様・コード未変更。
 
+## Application検査の非破壊契約確定（2026-12-13）
+
+- 利用者承認A案：通常Open・同一Root再Openの互換性／整合性検査ではCurrent Projectの編集中状態を変更しない。検査と切替確定を分離し、失敗・取消時は旧Projectを維持する。
+- Application固有状態はApplication側が管理し、Framework専用の退避・復元機構を設けない。既存APIを優先するが、Application側の確定処理の実現可否は未検証。
+- 次工程は承認済み共通Dirty確認・非破壊検査契約を基本仕様と対応テスト仕様へ最小限反映する。RootUnavailable維持案は未承認。仕様本文・テスト仕様・コード未変更。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
