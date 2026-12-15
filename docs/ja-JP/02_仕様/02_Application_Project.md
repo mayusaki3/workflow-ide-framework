@@ -134,6 +134,8 @@ Application data versionは利用アプリケーションによる互換性判�
 
 KairiはApplication dataの意味、migration、内部保存形式を所有しない。
 
+Open対象のApplication dataの互換性・整合性検査は非破壊とする。検査中は保存済みデータおよびCurrent ProjectのApplication管理状態（編集中のデータ、未保存変更、Dirtyを含む）を変更しない。検査とCurrent Projectの切替確定は分離する。Application固有状態の管理は利用アプリケーションの責務とし、KairiにApplication固有状態の退避・復元機構を設けない。
+
 ## 2.10 Project dirty state
 
 Project全体のdirty stateは次の3つを分離して管理する。
@@ -145,6 +147,8 @@ Project全体のdirty stateは次の3つを分離して管理する。
 Project全体がdirtyかどうかは、この3状態の論理和とする。
 
 各ownerの保存が成功するまで対応するdirty stateをclearしない。
+
+Current Projectがdirtyの場合、通常Open、同一Projectの開き直し、CloseおよびApplication終了では共通のdirty confirmationを適用し、既存の確認UIを再利用する。未保存変更の破棄に対する承認は操作の継続を許可するものであり、承認のみで旧Projectの状態やDirtyを消去しない。操作の確定前に失敗または取消となった場合はCurrent Projectと未保存変更およびDirtyを維持する。
 
 ## 2.11 New Project
 
@@ -162,7 +166,11 @@ Openでは`project.toml`を先に読み、Project formatとApplication IDを検�
 
 Kairi管理状態の欠損・不整合、Application dataの変換・非互換・不整合、未完了のResource operation等により利用者判断が必要な場合は、Openを即時完了せず判断可能な状態を上位UIへ返す。
 
-利用者が継続を承認し、Open可能条件を満たした後にCurrent Projectとして確定する。
+Current Projectが存在する場合は§2.10の共通dirty confirmationを適用する。旧Projectを先にCloseせず、検査・利用者判断・新Projectの確定に必要な処理が成立するまで旧Projectのmetadata、Framework管理状態、Application管理状態、Resource Registry、未保存変更およびDirtyを維持する。
+
+必要な利用者承認を得てOpen可能条件を満たし、FrameworkおよびApplicationの切替が成立した時点で新しいCurrent Projectを確定する。Openが失敗または取消となった場合は旧Projectを維持し、`Opened`を通知しない。
+
+同一Project Rootを指定する開き直しも通常Openと同じ処理を使用する。成功時は新規Project sessionとし、旧sessionのRegistry、Watcherおよび検証状態を引き継がず新sessionで構築する。専用Reload／復旧処理は設けない。
 
 Open対象のProject Rootを選択する操作にはKairi標準Project dialogを使用する。
 
@@ -196,11 +204,11 @@ Project Root消失時の復旧、欠落対象の明示と同意、保存結果�
 
 ## 2.15 Close Project
 
-Projectがdirtyの場合、Closeは確認なしにProject stateを破棄しない。
+Closeでは§2.10の共通dirty confirmationを適用する。
 
 dirty confirmationを通過し、Project sessionを実際に破棄した後にClose完了とする。
 
-Application終了時にもCurrent Projectのdirty stateを同じ規則で扱う。
+Application終了時にも§2.10の共通契約を適用する。
 
 ## 2.16 Project lifecycle Event
 
