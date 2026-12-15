@@ -245,6 +245,18 @@
 - Application固有状態はApplication側が管理し、Framework専用の退避・復元機構を設けない。既存APIを優先するが、Application側の確定処理の実現可否は未検証。
 - 次工程は承認済み共通Dirty確認・非破壊検査契約を基本仕様と対応テスト仕様へ最小限反映する。RootUnavailable維持案は未承認。仕様本文・テスト仕様・コード未変更。
 
+## 共通Open／Dirty確認契約の仕様反映（2026-12-16）
+
+- 2026-12-10および2026-12-13の利用者承認A案を反映。Application / Project基本仕様 §2.9、§2.10、§2.12、§2.15へ非破壊検査、共通Dirty確認、旧Project保持とOpen確定、同一Root通常Openによる開き直しを集約。SAVE-RECOVERY固有仕様は基本仕様を参照する。
+- 通常Open・同一Root Open・Closeの共通契約、検査時の旧Application状態保持、承認と破棄の分離、失敗・取消時の状態保持を既存UT-SPEC-02-001、IT-SPEC-001およびProject Eventテストに反映。専用Reload／確認UI／退避復元の追加なし。
+- docs/ja-JP/02_仕様/02_Application_Project.md（a8dad2a5）：再取得照合PASS
+- docs/ja-JP/02_仕様/02_Application_Project_SAVE-RECOVERY_仕様.md（1ed7968e）：再取得照合PASS
+- docs/ja-JP/04_テスト仕様/02_Application_Project_SAVE-RECOVERY_テスト仕様.md（a103d236）：再取得照合PASS
+- docs/ja-JP/04_テスト仕様/SAVE-RECOVERY_結合テスト仕様.md（45ab717c）：再取得照合PASS
+- docs/ja-JP/04_テスト仕様/02_Application_Public_IF_テスト仕様.md（fd4605a9）：再取得照合PASS
+- 既存doc_id、sec_id、refおよびテスト番号を維持。基本仕様とPublic I/Fテスト仕様の旧doc_id形式は全体監査対象として維持。既存API Referenceは現行実装の記載であるため今回は変更していない。
+- 次工程：Application側のOpen確定処理の実現可否と既存APIでの対応範囲を確認し、必要最小限の実装設計を整理する。RootUnavailable維持案は未承認のため変更対象外。テストコード・実装未変更、実行検証・カバレッジ測定・HLDocS全体監査は未実施。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
