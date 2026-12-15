@@ -26,8 +26,8 @@ Resource単位の検証、非同期検証の制御、診断状態の表示、監
 - Project Rootの消失またはアクセス不能はProject Closeを意味しない。
 - Project metadata、Framework管理状態、Resource Registry、Application管理状態および未保存変更を保持する。
 - Root異常は通常のResource変更通知と区別し、利用者に通知する。
-- Root異常からの復旧は、現在のProject Rootを指定した既存Open処理による開き直しを基本とする。既存Dirty確認を適用し、Open成立まで旧Projectを破棄しない。失敗・取消時は旧Projectを維持する。
-- 開き直し成立後は新規セッションとしてRegistry、Watcherおよび検証状態を構築する。Root回復専用処理、Watcher個別再設定および旧検証結果引継ぎは設けない。
+- Root異常からの復旧は、現在のProject Rootを指定した既存Open処理による開き直しを基本とする。非破壊検査、共通Dirty確認、Open確定および失敗・取消時の状態保持は[Application / Project基本仕様](02_Application_Project.md) §2.9、§2.10、§2.12に従う。
+- 開き直し成立後の新規セッション構築は同基本仕様 §2.12に従う。Root回復専用処理、Watcher個別再設定および旧検証結果引継ぎは設けない。
 - Root異常のみを理由としてSave Asを禁止してはならない。
 
 ## 4. 復旧対象と責務
