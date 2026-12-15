@@ -24,11 +24,11 @@ transport: [true_out]
 
 ### 検証内容
 
-Rootの消失・アクセス不能を個別に通知し、既存Openによる開き直しの成功・失敗・取消およびSave As要求を評価する。
+Rootの消失・アクセス不能を個別に通知し、既存Openによる開き直しの成功・失敗・取消およびSave As要求を評価する。共通Open契約の検証として通常Openと同一RootのOpenを比較し、3種類のDirtyを個別に設定した場合とCleanの場合、破棄承認・取消、互換性検査・整合性検査およびOpen確定の失敗、Open判断待ち・取消を個別に評価する。CloseのDirty確認でも同じ確認契約を評価する。
 
 ### 期待結果
 
-Closeせずmetadata、Framework状態、Registry、Application状態、未保存変更を保持する。通常Resource通知と区別する。既存Dirty確認を適用し、Open成立まで旧Projectを保持する。失敗・取消時は旧Projectを維持し、成功時は新規セッションとする。Root異常のみでSave Asを拒否しない。
+Closeせずmetadata、Framework状態、Registry、Application状態、未保存変更を保持する。通常Resource通知と区別する。通常Open・同一RootのOpen・Closeは共通Dirty確認を使用し、Cleanの場合はDirty確認を要求しない。検査によって保存済みデータや旧Application管理状態を変更せず、破棄承認のみでは旧状態・Dirtyを消去しない。Open成立まで旧Projectを保持する。失敗・取消時は旧ProjectおよびDirtyを維持し、成功時は新規セッションとする。Root異常のみでSave Asを拒否しない。共通契約は基本仕様 §2.9、§2.10、§2.12、§2.15に従う。
 
 ## SAVE-RECOVERY-UT-SPEC-02-002 復旧対象の判定
 <!-- hldocs:sec_id=sec_f8ef31fd51c296a4f223131b -->
