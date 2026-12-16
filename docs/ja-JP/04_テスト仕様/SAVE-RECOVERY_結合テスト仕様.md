@@ -25,11 +25,11 @@ transport: [true_out]
 
 ### 検証内容
 
-通常のResource変更とRootの消失・アクセス不能を個別に発生させる。Root回復後、既存Openによる同一Rootの開き直しの成功・失敗・取消を評価する。未保存のApplication編集とFramework編集がある状態で共通Dirty確認の承認・取消、Applicationの互換性／整合性検査中と判断待ち、承認後のOpen失敗およびOpen成功を個別に評価する。
+通常のResource変更とRootの消失・アクセス不能を個別に発生させる。Root回復後、既存Openによる同一Rootの開き直しの成功・失敗・取消を評価する。未保存のApplication編集とFramework編集がある状態で共通Dirty確認の承認・取消、Applicationの互換性／整合性検査中と判断待ち、承認後のOpen失敗およびOpen成功を個別に評価する。実際に異なる保存済みデータと未保存編集を保持するApplication Adapterを使用し、確定APIの成功／失敗、利用者判断後と即時Open、通常保存と保存世代方式を個別に評価する。
 
 ### 期待結果
 
-Root異常を通常変更と区別し、Projectと編集状態を保持する。通常Openと同じDirty確認および非破壊検査を適用し、承認のみでは未保存変更・Dirtyを消去しない。Open成立まで旧Projectを保持する。失敗・取消時は旧Framework・Application編集状態、Dirty、Registryおよびsessionを維持し、Openedを通知しない。成功時は新規セッションのRegistry・Watcher・検証状態を構築し、新セッションで変更通知を受けられる。旧検証結果は引き継がない。
+Root異常を通常変更と区別し、Projectと編集状態を保持する。通常Openと同じDirty確認および非破壊検査を適用し、承認のみでは未保存変更・Dirtyを消去しない。Open成立まで旧Projectを保持する。失敗・取消時は旧Framework・Application編集状態、Dirty、Registryおよびsessionを維持し、Openedを通知しない。成功時は新規セッションのRegistry・Watcher・検証状態を構築し、新セッションで変更通知を受けられる。旧検証結果は引き継がない。AdapterはOpen確定時にのみ1回呼び出され、失敗時は旧Application状態と旧Watcherを破棄せず、成功通知時には新Application状態と新Framework sessionを参照できる。保存済みデータはOpenによって変化しない。
 
 ## SAVE-RECOVERY-IT-SPEC-002 Save Asによる復旧
 <!-- hldocs:sec_id=sec_07660ba1b8e8cd75dd124485 -->
