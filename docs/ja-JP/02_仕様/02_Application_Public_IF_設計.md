@@ -110,7 +110,7 @@ eframe lifecycle 上、厳密な発火位置は実装時に Reference へ記録�
 
 Project operation が失敗した場合、成功 Event は発火しない。
 
-Open で User decision / recovery が必要な場合、`Opened` は `accept_open()` が成功した後に発火する。
+Open で User decision / recovery が必要な場合、`Opened` は `accept_open()` が成功した後に発火する。通常Openと同一Rootの開き直しを含め、Application側の`open_project_data()`成功およびFramework側のCurrent Project確定後に限って通知する。`Opened`は成功通知であり、Application dataの読み込み・確定を代行するcallbackではない。詳細は[Application / Project基本仕様](02_Application_Project.md) §2.9、§2.12に従う。
 
 CloseRequested は dirty confirmation 前に通知できるが、Closed は実際に Project session が破棄された後だけ発火する。
 
