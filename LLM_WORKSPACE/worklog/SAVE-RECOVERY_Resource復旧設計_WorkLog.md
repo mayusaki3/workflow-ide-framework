@@ -268,6 +268,19 @@
 - 既存UIのrestore_project_workspacesはController確定後に実行され、失敗時はメッセージを表示するがOpenedを抑止しない。Application Open確定との責務を混同せず、既存Workspace仕様との整合を後続で確認する。
 - 次工程：A/Bの利用者判断後に設計を確定・記録し、既存テスト仕様の具体化、テストコード、実装の順に進める。RootUnavailableは未承認のまま。コード・正式仕様・テスト仕様は未変更。実行検証なし。
 
+## Application Open確定APIの設計確定（2026-12-17）
+
+- 利用者承認A案（Open確定用APIを1つ追加）。ApplicationProjectAdapterの必須methodをopen_project_data(project_root, data_context, stored_data_version) -> Result<(), Self::Error>とし、通常保存・保存世代方式の読み込み位置を明示する。既存の世代Open可能条件は変更しない。
+- 非破壊検査・利用者承認・Framework候補構築および既存世代検証を先行し、Adapter成功後にFramework候補を確定する。失敗・取消時は旧状態を保持し、Openedを通知しない。追加の準備／確定／取消API、rollback、専用Reload、追加Eventは設けない。状態を持たないAdapterも明示的に成功を返す。
+- 基本仕様§2.9、§2.12へmethod契約と確定順序を反映し、Public I/F設計§5へOpened通知境界を反映。UT-SPEC-02-001、IT-SPEC-001、PRJ-EVT-02/04/10の検証条件を補完。
+- docs/ja-JP/02_仕様/02_Application_Project.md（42d15a0b）：再取得照合PASS
+- docs/ja-JP/02_仕様/02_Application_Public_IF_設計.md（3c3c2015）：再取得照合PASS
+- docs/ja-JP/04_テスト仕様/02_Application_Project_SAVE-RECOVERY_テスト仕様.md（ddfa63a5）：再取得照合PASS
+- docs/ja-JP/04_テスト仕様/SAVE-RECOVERY_結合テスト仕様.md（f4782705）：再取得照合PASS
+- docs/ja-JP/04_テスト仕様/02_Application_Public_IF_テスト仕様.md（e1f3e927）：再取得照合PASS
+- 既存doc_id、sec_id、ref、テスト番号を維持。現行実装を記載するAPI Referenceはコード実装後に同期する。旧形式doc_idは全体監査対象として維持。
+- 次工程：既存テストコードの配置・実行環境・対象網羅性を確認し、承認済み設計に沿う番号付きテストコードを先行作成する。Workspace UI復元失敗の扱いは既存仕様との整合確認対象。RootUnavailableは未承認のため変更なし。本工程では正式仕様・テスト仕様のみ変更、テストコード・製品コード未変更、実行検証・カバレッジ測定・HLDocS全体監査未実施。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
