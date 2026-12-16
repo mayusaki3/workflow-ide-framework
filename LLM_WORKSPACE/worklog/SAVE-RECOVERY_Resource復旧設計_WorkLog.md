@@ -257,6 +257,17 @@
 - 既存doc_id、sec_id、refおよびテスト番号を維持。基本仕様とPublic I/Fテスト仕様の旧doc_id形式は全体監査対象として維持。既存API Referenceは現行実装の記載であるため今回は変更していない。
 - 次工程：Application側のOpen確定処理の実現可否と既存APIでの対応範囲を確認し、必要最小限の実装設計を整理する。RootUnavailable維持案は未承認のため変更対象外。テストコード・実装未変更、実行検証・カバレッジ測定・HLDocS全体監査は未実施。
 
+## Application Open確定境界の実装調査（2026-12-16）
+
+- developのsrc/project_adapter.rs、src/project_adapter_erased.rs、src/project_open.rs、src/project_controller.rs、src/lib.rs、src/project_event.rs、src/project_lifecycle.rs、Application / Project基本仕様、Public I/F設計を確認。
+- Inspectorは互換性／整合性の判定結果のみ返す。Controller::accept_openはAdapterを受け取らず、session、settings、Registry、metadataを構築・置換するだけ。Application管理状態を確定する一般的な失敗可能APIが存在しない。
+- Openedイベントは確定後の通知で戻り値なし。既存の通知契約を保つ限りApplication読み込み失敗の判定には使用できない。examples/sample_application.rsとsample_minimum_application.rsのAdapterは状態を持たず、実データ切替を検証できない。
+- Generation OpenはProject Rootとgeneration内のApplication data位置を分離して検査し、accept_openでsnapshot照合および世代整合性を確認している。既存の保存世代検証を維持する。
+- 提案A（推奨、未承認）：ApplicationProjectAdapterへ失敗可能なOpen確定メソッド1件（仮称open_project_data）を追加する。引数はProject Root、Application dataを読むProjectContext（通常保存はRootと同一、世代保存は検証済みgeneration）、保存済みdata version。既存Inspectorは非破壊のまま利用する。Framework候補状態の準備・検証完了後にAdapterを呼び、Adapterは候補読込み成功後のみApplication状態を置換、Err時は旧状態・保存済みデータを維持する。成功後にFramework候補を確定し既存Openedを通知する。通常Openと同一Root Openで同一契約。accept_openへのAdapter引渡しと共通Dirty確認を調整する。専用Reload、専用rollback、追加イベントなし。Application固有状態を持たないAdapterも明示的に成功を返す案。
+- 代替B（未承認）：Application候補の準備・確定を別APIに分ける方式。候補寿命や取消処理が増えるため、現要件ではAを優先する。
+- 既存UIのrestore_project_workspacesはController確定後に実行され、失敗時はメッセージを表示するがOpenedを抑止しない。Application Open確定との責務を混同せず、既存Workspace仕様との整合を後続で確認する。
+- 次工程：A/Bの利用者判断後に設計を確定・記録し、既存テスト仕様の具体化、テストコード、実装の順に進める。RootUnavailableは未承認のまま。コード・正式仕様・テスト仕様は未変更。実行検証なし。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
