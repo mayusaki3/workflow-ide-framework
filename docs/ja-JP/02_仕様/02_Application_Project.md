@@ -129,12 +129,36 @@ Application data versionは利用アプリケーションによる互換性判�
 - 新規ProjectのApplication data初期化
 - 保存済みApplication dataの互換性判定
 - Application dataの整合性判定
+- Open時のApplication dataの読み込みと切替確定
 - Application dataのSave
 - Application dataのSave As
 
 KairiはApplication dataの意味、migration、内部保存形式を所有しない。
 
 Open対象のApplication dataの互換性・整合性検査は非破壊とする。検査中は保存済みデータおよびCurrent ProjectのApplication管理状態（編集中のデータ、未保存変更、Dirtyを含む）を変更しない。検査とCurrent Projectの切替確定は分離する。Application固有状態の管理は利用アプリケーションの責務とし、KairiにApplication固有状態の退避・復元機構を設けない。
+
+### Open確定用Adapter I/F（実装前設計）
+
+`ApplicationProjectAdapter`に以下の必須methodを追加する。検査用methodの役割は変更しない。
+
+```rust
+fn open_project_data(
+    &mut self,
+    project_root: &ProjectContext,
+    data_context: &ProjectContext,
+    stored_data_version: Option<&str>,
+) -> Result<(), Self::Error>;
+```
+
+| 引数・戻り値 | 契約 |
+|---|---|
+| `project_root` | Open対象のProject Root。通常のProject Resource参照の基準 |
+| `data_context` | 検査・検証済みApplication dataの読み込み位置。通常保存では`project_root`と同一、保存世代方式では検証済みgenerationのProjectContext |
+| `stored_data_version` | Open対象の保存済みApplication data version。未設定の場合は`None` |
+| `Ok(())` | Application dataの読み込みおよびApplication管理状態の切替が成立したことを示す |
+| `Err(error)` | Openが成立しないことを示す。旧Application管理状態（未保存変更・Dirtyを含む）を維持する |
+
+利用アプリケーションは対象のデータを読み込み、必要な変換を候補状態で実施し、成立に必要な処理がすべて成功した場合にだけApplication管理状態を置き換える。既存の利用者判断の範囲を超える変換や修復は行わない。OpenはSaveではなく、保存済みデータを書き換えない。候補管理はmethod内または利用アプリケーション内部で完結し、Framework向けの準備／確定／取消APIは追加しない。Application固有状態が存在しないAdapterも明示的に`Ok(())`を返す。
 
 ## 2.10 Project dirty state
 
@@ -168,7 +192,14 @@ Kairi管理状態の欠損・不整合、Application dataの変換・非互換�
 
 Current Projectが存在する場合は§2.10の共通dirty confirmationを適用する。旧Projectを先にCloseせず、検査・利用者判断・新Projectの確定に必要な処理が成立するまで旧Projectのmetadata、Framework管理状態、Application管理状態、Resource Registry、未保存変更およびDirtyを維持する。
 
-必要な利用者承認を得てOpen可能条件を満たし、FrameworkおよびApplicationの切替が成立した時点で新しいCurrent Projectを確定する。Openが失敗または取消となった場合は旧Projectを維持し、`Opened`を通知しない。
+必要な利用者承認を得てOpen可能条件を満たした後、次の順序で確定する。
+
+1. Framework側の候補session、metadata、settings、Resource Registryを構築し、確定に必要な失敗可能な検証を完了する。既存の保存世代検証・承認済み候補の照合を維持する。本変更は保存世代方式の既存Open可能条件を拡張しない。
+2. `open_project_data()`を1回呼び出す。検査失敗・利用者判断待ち・取消・Framework候補構築失敗時には呼び出さない。
+3. `Err`の場合は旧Projectを維持してOpen失敗を返す。`Ok(())`の場合は追加の失敗可能なOpen確定処理を挟まず、構築済みのFramework候補をCurrent Projectへ置き換える。
+4. 両者の確定後に既存`Opened`を通知する。
+
+通常の即時Openと利用者判断後のOpenは同一の確定処理を使用する。`ProjectController::open()`と`accept_open()`を経由する場合も、Dirty確認およびOpen可能条件を迂回してはならない。`accept_open()`にもAdapterを渡す。Openが失敗または取消となった場合は旧Projectを維持し、`Opened`を通知しない。WorkspaceのUI復元は既存仕様との整合確認対象とし、ここではその失敗時契約を変更しない。
 
 同一Project Rootを指定する開き直しも通常Openと同じ処理を使用する。成功時は新規Project sessionとし、旧sessionのRegistry、Watcherおよび検証状態を引き継がず新sessionで構築する。専用Reload／復旧処理は設けない。
 
