@@ -49,15 +49,15 @@ Kairi 機能仕様 第2章 Application / Project のうち、Menu / Command、St
 | ID | 条件 | 期待結果 |
 |---|---|---|
 | PRJ-EVT-01 | New成功 | Created |
-| PRJ-EVT-02 | 通常Open・同一RootのOpen成功（個別に評価） | 新Project session確定後にOpened |
+| PRJ-EVT-02 | 通常Open・同一RootのOpen成功（個別に評価） | ApplicationとFrameworkの確定後にOpened（1回） |
 | PRJ-EVT-03 | Openがuser decision待ち・Dirty確認待ち・取消（個別に評価） | Openedなし、旧Projectを維持 |
-| PRJ-EVT-04 | Dirty確認・Open decision受理後のOpen成功 | 確認承認時ではなくOpen確定後にOpened |
+| PRJ-EVT-04 | Dirty確認・Open decision受理後のOpen成功 | 確認承認時ではなくAdapterとFrameworkの確定後にOpened（1回） |
 | PRJ-EVT-05 | Save成功 | Saved |
 | PRJ-EVT-06 | Save As成功 | SavedAs |
 | PRJ-EVT-07 | Close要求 | CloseRequested |
 | PRJ-EVT-08 | Closeのdirty confirmation待ち・取消（個別に評価） | Closedなし |
 | PRJ-EVT-09 | Close確定 | Closed |
-| PRJ-EVT-10 | lifecycle operation失敗（Dirty確認承認後のOpen失敗を含む） | 対応する成功Eventなし。Open失敗時は旧Projectを維持 |
+| PRJ-EVT-10 | lifecycle operation失敗（Dirty確認承認後のOpen失敗、open_project_data失敗を含む。個別に評価） | 対応する成功Eventなし。Open失敗時は旧Projectを維持 |
 
 ## 完了条件
 
