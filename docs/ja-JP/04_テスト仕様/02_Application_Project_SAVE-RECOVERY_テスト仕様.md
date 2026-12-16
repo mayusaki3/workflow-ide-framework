@@ -26,9 +26,13 @@ transport: [true_out]
 
 Rootの消失・アクセス不能を個別に通知し、既存Openによる開き直しの成功・失敗・取消およびSave As要求を評価する。共通Open契約の検証として通常Openと同一RootのOpenを比較し、3種類のDirtyを個別に設定した場合とCleanの場合、破棄承認・取消、互換性検査・整合性検査およびOpen確定の失敗、Open判断待ち・取消を個別に評価する。CloseのDirty確認でも同じ確認契約を評価する。
 
+Open確定用Adapterの検証では、状態を保持するテストAdapterを用い、通常保存と保存世代方式それぞれで、検査成功・失敗、Framework候補構築／世代検証失敗、確認待ち・取消、`open_project_data()`の成功・失敗を個別に評価する。直接Openと利用者判断後のaccept_openで呼出順・回数・引数・確定前後の状態を観測する。Dirty確認の未承認状態で確定できないことも確認する。
+
 ### 期待結果
 
 Closeせずmetadata、Framework状態、Registry、Application状態、未保存変更を保持する。通常Resource通知と区別する。通常Open・同一RootのOpen・Closeは共通Dirty確認を使用し、Cleanの場合はDirty確認を要求しない。検査によって保存済みデータや旧Application管理状態を変更せず、破棄承認のみでは旧状態・Dirtyを消去しない。Open成立まで旧Projectを保持する。失敗・取消時は旧ProjectおよびDirtyを維持し、成功時は新規セッションとする。Root異常のみでSave Asを拒否しない。共通契約は基本仕様 §2.9、§2.10、§2.12、§2.15に従う。
+
+`open_project_data()`は全検査・必要な承認・Framework候補構築成立後に1回だけ呼び出す。通常保存ではRootとdata_contextが同一、保存世代方式ではRootと検証済みgenerationのdata_contextを区別し、保存済みversion（設定あり／なし）を渡す。検査・候補構築・世代検証失敗、判断待ち、取消では呼び出さない。Adapter失敗時は旧metadata・session・Registry・Framework設定・Application編集・Dirty・保存済みデータを維持する。成功時はApplicationとFrameworkの両状態を切り替えてOpened通知可能となる。変換が必要な場合も承認範囲内のメモリ上の変換に限り、保存済みデータを変更しない。
 
 ## SAVE-RECOVERY-UT-SPEC-02-002 復旧対象の判定
 <!-- hldocs:sec_id=sec_f8ef31fd51c296a4f223131b -->
