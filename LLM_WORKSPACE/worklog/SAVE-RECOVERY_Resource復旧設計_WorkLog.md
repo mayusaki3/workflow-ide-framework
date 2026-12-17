@@ -281,6 +281,15 @@
 - 既存doc_id、sec_id、ref、テスト番号を維持。現行実装を記載するAPI Referenceはコード実装後に同期する。旧形式doc_idは全体監査対象として維持。
 - 次工程：既存テストコードの配置・実行環境・対象網羅性を確認し、承認済み設計に沿う番号付きテストコードを先行作成する。Workspace UI復元失敗の扱いは既存仕様との整合確認対象。RootUnavailableは未承認のため変更なし。本工程では正式仕様・テスト仕様のみ変更、テストコード・製品コード未変更、実行検証・カバレッジ測定・HLDocS全体監査未実施。
 
+## Open確定契約の先行テスト（2026-12-18）
+
+- developの基本仕様、UT-SPEC-02-001、IT-SPEC-001、Public I/Fテスト仕様と既存tests一覧を取得。tests/project_open.rs、project_controller.rs、project_save_generation.rs、project_lifecycle_integration.rs、application_public_if.rsおよび関連製品コードを確認。既存の世代照合・保存整合性テストを維持する。
+- `tests/pending/project_open_commit.rs` に番号付き先行テスト13件を登録（22987937、再取得照合PASS）。実データを読み込む状態保持Adapterで、3 owner Dirty、同一Root、通常／世代の確定引数・順序・失敗、判断後の失敗、世代変更、Root消失、初回Open失敗を検証する。
+- UT-SPEC-02-001に枝番01〜13およびコード配置・残存検証を記録（69f5d39e、再取得照合PASS）。既存doc_id、sec_id、refと親テスト番号を維持。
+- 新必須Adapter methodが未実装のため、既存developのCargo標準テスト対象へ未コンパイルのテストを混入させないようtests/pendingへ一時配置した。実装時にtests/project_open_commit.rsへ移す。先行テストでは既存closeと同様の明示承認引数をController::open(context, adapter, confirmed_dirty)およびaccept_open(context, result, adapter, confirmed_dirty)の仮の引数形として採用。正式Controllerシグネチャは実装前の整合確認対象。
+- 実行環境にcargo/rustc/rustfmtがなく、リポジトリのgit直接取得はTLS証明書エラー。GitHubコネクタによる取得・登録・再取得照合のみ実施。コンパイル、テスト実行、カバレッジは未確認。製品コード・既存テストコードは変更していない。
+- 次工程：UI取消・Rootアクセス不能通知・Watcher/Openedの実連携・Save As救出および残存分岐の先行テストを既存テストと照合して補完する。Workspace UI復元失敗の扱い、RootUnavailable、HLDocS全体監査は未解決。本工程はテストコード作成の一部であり、完成・合格とは扱わない。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
