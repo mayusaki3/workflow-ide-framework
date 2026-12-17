@@ -34,6 +34,28 @@ Closeせずmetadata、Framework状態、Registry、Application状態、未保存
 
 `open_project_data()`は全検査・必要な承認・Framework候補構築成立後に1回だけ呼び出す。通常保存ではRootとdata_contextが同一、保存世代方式ではRootと検証済みgenerationのdata_contextを区別し、保存済みversion（設定あり／なし）を渡す。検査・候補構築・世代検証失敗、判断待ち、取消では呼び出さない。Adapter失敗時は旧metadata・session・Registry・Framework設定・Application編集・Dirty・保存済みデータを維持する。成功時はApplicationとFrameworkの両状態を切り替えてOpened通知可能となる。変換が必要な場合も承認範囲内のメモリ上の変換に限り、保存済みデータを変更しない。
 
+### テストコード対応（実装前）
+
+Open確定契約の先行テストは `tests/pending/project_open_commit.rs` に配置する。新必須Adapter methodおよびControllerのDirty承認引数を前提とするため、製品実装前にはCargoの自動検出対象に含めない。製品実装時に `tests/project_open_commit.rs` へ移し、既存テストと共に実行する。
+
+| テスト番号（SAVE-RECOVERY-UT-SPEC-02-001の枝番） | 検証内容 |
+|---|---|
+| 01 | 3 owner別Dirty、通常／同一Root OpenとCloseの確認 |
+| 02 | Cleanの即時Open、version有無、引数・順序 |
+| 03 | 同一Root Open成功と未保存編集破棄 |
+| 04 | 互換性・整合性検査および確定の各失敗 |
+| 05 | Framework候補Registry不整合 |
+| 06 | 判断待ち、Dirty未承認拒否、承認済み変換 |
+| 07 | 非互換候補の確定拒否 |
+| 08 | 世代保存の即時／判断後Openおよび読み込み位置 |
+| 09 | 世代検査／確定失敗 |
+| 10 | 世代候補の検査後変更 |
+| 11 | 判断承認後の通常／世代Open確定失敗 |
+| 12 | Root消失によるOpen失敗と復帰後の開き直し |
+| 13 | Current ProjectなしでのOpen確定失敗 |
+
+上記はController・Adapter境界の先行テストである。UIでの取消、Rootアクセス不能の通知、Watcher／Openedを含む実連携、Save As救出および残存分岐の網羅確認は別途必要であり、本一覧のみで合格とはしない。
+
 ## SAVE-RECOVERY-UT-SPEC-02-002 復旧対象の判定
 <!-- hldocs:sec_id=sec_f8ef31fd51c296a4f223131b -->
 <!-- hldocs:ref=doc-20261124-020300Z-SR02#sec_f8ef31fd51c296a4f223131b -->
