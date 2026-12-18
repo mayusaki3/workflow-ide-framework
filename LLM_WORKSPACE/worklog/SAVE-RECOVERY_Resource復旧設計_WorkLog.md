@@ -299,6 +299,17 @@
 - 先行Controllerテストの作成対象は16件までとし、カバレッジに基づく追加は製品実装後に判断する。現行環境にcargo/rustcなし。コンパイル、全テスト、カバレッジ、実機検証は未実施・未合格。製品コードは未変更。テスト対象の正式配置とControllerシグネチャは実装時に整合させる。
 - 次工程：確定済みのOpen確定APIと共通Dirty確認に限定して実装前の最終整合確認を行う。欠落Save As救出全体、RootUnavailable維持案、Workspace UI復元失敗契約、HLDocS全体監査は別途残る。新規復旧機構を増やさない。
 
+## Open確定・共通Dirty確認の実装前最終照合（2026-12-18）
+
+- developのsrc、tests、examplesのRustファイル全件、Cargo.toml、CI定義、基本仕様、API Reference、日英localeを静的照合。先行テスト16件の実装対象を以下に限定する。
+- project_adapter.rs／project_adapter_erased.rs：承認済み必須method open_project_data を追加し、型消去Adapterから転送する。既存のInspector、Save、Event契約を維持する。
+- project_controller.rs：既存closeと同様のconfirmed_dirty引数をopen／accept_openに使用する。承認だけでDirtyを消去せず、非承認時は検査・確定を行わない。既存の一回限りのOpen候補照合を通常保存にも共用し、未検査のaccept_openや保存形式の切替による検証迂回を防ぐ。世代保存の既存snapshot／metadata／settings検証を維持し、確定時に検証したApplication data位置をAdapterに渡す。Framework側の失敗可能な候補構築を完了してからAdapterを呼び、成功後のみ現Projectを置換する。専用Reload／rollbackを追加しない。
+- lib.rs：既存のconfirm_close／exit_after_closeフラグに代えて、Open対象またはClose／Exitを保持する単一の内部Pending Dirty操作を用いる設計。通常Open、同一Root Open、Recent Open、Close、Exitで確認UIを共用し、承認・取消後に操作を取り違えないようにする。Open判断待ち中のDirtyも無承認で破棄しない。日英localeの既存Close専用文言を共通化する。既存Opened通知とWatcher／Panel再構築経路を再利用する。
+- 既存ApplicationProjectAdapter実装8か所（examples/sample_application.rs、examples/sample_minimum_application.rs、src/lib.rs内テスト、tests/project_adapter.rs、tests/project_controller.rs、tests/project_open.rs、tests/project_save_generation.rs、tests/registry_lifecycle_integration.rs）とController呼出元の変更を同時に行う。旧テストの失敗理由をDirty拒否にすり替えないこと。REG-LIFE-007は実際の検査経路でRegistry不正を検証できるよう調整する。先行テストは正式なtests直下へ移す。API Referenceを実装と同期する。外部利用側（Meridian等）のAdapter変更が必要になるが、本工程で他リポジトリは編集しない。
+- CIのstep1-framework-sample.ymlはdevelop push／pull_request等で起動し、Ubuntuのfmt／clippyおよびWindows・Ubuntu・macOSのbuild／all-targets・all-features testを実行する。カバレッジ測定ジョブは確認できない。ローカルRust環境なしのため、未検証API変更をdevelopへ直接混入させず、一時作業ブランチでまとめて実装し、PR CIで検証してからdevelopへ反映する方法を推奨する（実装方法の提案、ブランチは未作成）。
+- 本工程で変更するのはWorkLogのみ。実装、先行テスト正式配置、コンパイル、CI、カバレッジ100%確認および実機検証は未完了。RootUnavailable、Workspace UI復元失敗契約、欠落Save As救出全体、HLDocS全体監査は今回の実装範囲外として維持する。
+- 次工程：承認済み契約の製品コード・既存テスト呼出元・API Referenceを実装単位として変更し、先行テストを有効化して検証する。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
