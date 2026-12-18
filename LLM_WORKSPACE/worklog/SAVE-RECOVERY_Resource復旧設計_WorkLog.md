@@ -290,6 +290,15 @@
 - 実行環境にcargo/rustc/rustfmtがなく、リポジトリのgit直接取得はTLS証明書エラー。GitHubコネクタによる取得・登録・再取得照合のみ実施。コンパイル、テスト実行、カバレッジは未確認。製品コード・既存テストコードは変更していない。
 - 次工程：UI取消・Rootアクセス不能通知・Watcher/Openedの実連携・Save As救出および残存分岐の先行テストを既存テストと照合して補完する。Workspace UI復元失敗の扱い、RootUnavailable、HLDocS全体監査は未解決。本工程はテストコード作成の一部であり、完成・合格とは扱わない。
 
+## Open確定テスト補完・実機検証分離（2026-12-18）
+
+- 既存のWatcher通知/drop/監視対象識別（tests/project_directory_watcher.rs）、Panel lifecycle（project_panel_hybrid.rs）、Registry保存復元・失敗保持（registry_lifecycle_integration.rs）、Root状態（resource_state.rs）、保存世代・Save As（project_save_generation.rs、project_lifecycle_integration.rs）を照合。重複する部品テストは再利用する。
+- tests/pending/project_open_commit.rsへUT-SPEC-02-001/14〜16を追加（12dfbb9e）：不整合候補のOpen可否、非ディレクトリRoot、完全にメモリから復旧できるSave Asの成功／失敗・再Open。合計16テスト関数。再取得照合PASS。非ディレクトリはOSアクセス拒否の代替ではない。
+- Application単体テスト仕様に枝番14〜16と対象範囲を反映（bd2ade74）。結合テスト仕様IT-SPEC-001へ実機検証6単位、IT-SPEC-002へ2単位を追加（03ac9c1a）。再取得照合PASS、doc_id、sec_id、ref、親テスト番号維持。
+- UI取消、Root異常通知、Opened／Closed／Closing通知、Watcher再構築、欠落Save Asの同意は実際のhostを使用する実機検証として記述した。模擬イベントを発火させるだけのテストやテスト専用Public APIは設けない。自動テスト化・実機実行は未完了。
+- 先行Controllerテストの作成対象は16件までとし、カバレッジに基づく追加は製品実装後に判断する。現行環境にcargo/rustcなし。コンパイル、全テスト、カバレッジ、実機検証は未実施・未合格。製品コードは未変更。テスト対象の正式配置とControllerシグネチャは実装時に整合させる。
+- 次工程：確定済みのOpen確定APIと共通Dirty確認に限定して実装前の最終整合確認を行う。欠落Save As救出全体、RootUnavailable維持案、Workspace UI復元失敗契約、HLDocS全体監査は別途残る。新規復旧機構を増やさない。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
