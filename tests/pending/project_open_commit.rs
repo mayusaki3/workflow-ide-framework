@@ -96,6 +96,8 @@ struct App {
     fail: Option<&'static str>,
     converted: bool,
     incompatible: bool,
+    inconsistent: Option<bool>,
+    rescue_enabled: bool,
 }
 impl ApplicationProjectAdapter for App {
     type Error = String;
@@ -114,6 +116,11 @@ impl ApplicationProjectAdapter for App {
     fn check_project_consistency(&mut self, _: &ProjectContext) -> Result<ProjectDataConsistency, String> {
         self.calls.push("consistency");
         if self.fail == Some("consistency") { return Err("consistency failure".into()); }
+        if let Some(can_open) = self.inconsistent {
+            return Ok(ProjectDataConsistency::Inconsistent {
+                reason: None, can_open, can_recover: false, handled: false,
+            });
+        }
         Ok(ProjectDataConsistency::Consistent)
     }
     fn inspect_project_data_generation(&mut self, _: &ProjectContext, _: &ProjectContext, _: Option<&str>)
@@ -133,8 +140,13 @@ impl ApplicationProjectAdapter for App {
     fn save_project_data(&mut self, _: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
         panic!("Open must not Save")
     }
-    fn save_project_data_as(&mut self, _: Option<&ProjectContext>, _: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
-        panic!("Open must not Save As")
+    fn save_project_data_as(&mut self, _: Option<&ProjectContext>, destination: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
+        assert!(self.rescue_enabled, "Open must not Save As");
+        self.calls.push("save-as");
+        if self.fail == Some("save-as") { return Err("rescue failure".into()); }
+        fs::create_dir_all(destination.application_directory()).map_err(|e| e.to_string())?;
+        fs::write(destination.application_directory().join("data"), &self.active).map_err(|e| e.to_string())?;
+        Ok(ApplicationSaveResult { data_version: Some("rescue-v1".into()) })
     }
 }
 
@@ -419,4 +431,109 @@ fn sr_ut_02_001_13_first_open_failure() {
     assert!(!c.is_open());
     assert!(c.project_file.is_none());
     assert!(c.resource_registry.entries().is_empty());
+}
+
+/// UT-SPEC-02-001/14: inconsistent data with and without permission to continue.
+#[test]
+fn sr_ut_02_001_14_inconsistent_data() {
+    for can_open in [false, true] {
+        let f = Fixture::new();
+        let (mut c, mut a, old) = old(&f);
+        let dirty = c.session.as_ref().unwrap().dirty;
+        let new = f.context("new");
+        legacy(&new, "new", None);
+        a.inconsistent = Some(can_open);
+        let ProjectCommandResult::NeedsOpenDecision(result) = c.open(new.clone(), &mut a, true) else {
+            panic!("expected decision");
+        };
+        unchanged(&c, &a, &old, dirty);
+        assert!(a.opened.is_empty());
+        let outcome = c.accept_open(new.clone(), result, &mut a, true);
+        if can_open {
+            assert_eq!(outcome, ProjectCommandResult::Completed);
+            assert_eq!(a.active, "new");
+            assert_eq!(a.opened.len(), 1);
+            assert_eq!(c.session.as_ref().unwrap().context(), Some(&new));
+        } else {
+            assert!(matches!(outcome, ProjectCommandResult::Failed(_)));
+            unchanged(&c, &a, &old, dirty);
+            assert!(a.opened.is_empty());
+        }
+    }
+}
+
+/// UT-SPEC-02-001/15: a non-directory Root is unusable, not an empty project.
+#[test]
+fn sr_ut_02_001_15_non_directory_root() {
+    let f = Fixture::new();
+    let (mut c, mut a, old) = old(&f);
+    let dirty = c.session.as_ref().unwrap().dirty;
+    let moved = f.0.join("original");
+    fs::rename(old.root(), &moved).unwrap();
+    fs::write(old.root(), "not a project directory").unwrap();
+    assert!(matches!(c.open(old.clone(), &mut a, true), ProjectCommandResult::Failed(_)));
+    assert!(a.opened.is_empty());
+    assert_eq!(c.session.as_ref().unwrap().context(), Some(&old));
+    assert_eq!(c.session.as_ref().unwrap().dirty, dirty);
+    assert_eq!(a.active, "unsaved-edit");
+    fs::remove_file(old.root()).unwrap();
+    fs::rename(&moved, old.root()).unwrap();
+    unchanged(&c, &a, &old, dirty);
+}
+
+/// UT-SPEC-02-001/16; IT-SPEC-002 (controller boundary only).
+/// Fully recoverable in-memory data can be rescued even without the old Root.
+/// No Resource is registered, so no missing-content consent is needed.
+#[test]
+fn sr_ut_02_001_16_complete_rescue_without_root() {
+    for fail in [true, false] {
+        let f = Fixture::new();
+        let old = f.context("old");
+        legacy(&old, "old", Some("old-v"));
+        let mut empty = settings("old");
+        empty.resources.clear();
+        fs::write(old.framework_settings_path(), empty.to_toml().unwrap()).unwrap();
+        let mut c = ProjectController::new(APP_ID, "Open test");
+        let mut a = App::default();
+        assert_eq!(c.open(old.clone(), &mut a, false), ProjectCommandResult::Completed);
+        a.active = "unsaved-edit".into();
+        c.session.as_mut().unwrap().dirty = ProjectDirtyState {
+            metadata: true, framework: true, application: true,
+        };
+        let session_before = c.session.clone();
+        let metadata_before = c.project_file.clone();
+        let settings_before = c.framework_settings.clone();
+        let registry_before = c.resource_registry.clone();
+        let original_metadata = fs::read(old.project_file_path()).unwrap();
+        let original_settings = fs::read(old.framework_settings_path()).unwrap();
+        let moved = f.0.join("disconnected");
+        fs::rename(old.root(), &moved).unwrap();
+        let new = f.context("rescue");
+        a.calls.clear();
+        a.rescue_enabled = true;
+        if fail { a.fail = Some("save-as"); }
+        let outcome = c.save_as(new.clone(), "rescued", &mut a, "rescue-save", "now");
+        assert_eq!(a.calls, ["save-as"]);
+        assert_eq!(a.active, "unsaved-edit");
+        assert_eq!(fs::read(moved.join("project.toml")).unwrap(), original_metadata);
+        assert_eq!(fs::read(moved.join("framework/framework_settings.toml")).unwrap(), original_settings);
+        assert_eq!(fs::read_to_string(moved.join("application/data")).unwrap(), "old");
+        if fail {
+            assert!(matches!(outcome, ProjectCommandResult::Failed(_)));
+            assert_eq!(c.session, session_before);
+            assert_eq!(c.project_file, metadata_before);
+            assert_eq!(c.framework_settings, settings_before);
+            assert_eq!(c.resource_registry, registry_before);
+            assert!(!new.project_file_path().exists());
+        } else {
+            assert_eq!(outcome, ProjectCommandResult::Completed);
+            assert_eq!(c.session.as_ref().unwrap().context(), Some(&new));
+            assert!(!c.has_unsaved_changes());
+            assert_eq!(fs::read_to_string(new.application_directory().join("data")).unwrap(), "unsaved-edit");
+            assert_eq!(c.open(new.clone(), &mut a, false), ProjectCommandResult::Completed);
+            assert_eq!(a.active, "unsaved-edit");
+            assert_eq!(c.project_file.as_ref().unwrap().project.save_id, "rescue-save");
+            assert_eq!(c.project_file.as_ref().unwrap().application.data_version.as_deref(), Some("rescue-v1"));
+        }
+    }
 }
