@@ -53,8 +53,11 @@ Open確定契約の先行テストは `tests/pending/project_open_commit.rs` に
 | 11 | 判断承認後の通常／世代Open確定失敗 |
 | 12 | Root消失によるOpen失敗と復帰後の開き直し |
 | 13 | Current ProjectなしでのOpen確定失敗 |
+| 14 | 不整合候補のOpen可否（can_open true／false） |
+| 15 | Rootがディレクトリでない場合のOpen失敗・状態保持 |
+| 16 | Root消失・欠落なしのSave As救出成功／失敗と再Open |
 
-上記はController・Adapter境界の先行テストである。UIでの取消、Rootアクセス不能の通知、Watcher／Openedを含む実連携、Save As救出および残存分岐の網羅確認は別途必要であり、本一覧のみで合格とはしない。
+上記はController・Adapter境界の先行テストである。15はディレクトリ種別異常の検証であり、OS権限によるアクセス不能通知の検証を代替しない。16は欠落がないSave AsのController境界に限定する。UIでの取消、Root異常通知、Watcher／Openedを含む実連携、欠落を伴うSave Asの同意および残存分岐の網羅確認は別途必要であり、本一覧のみで合格とはしない。
 
 ## SAVE-RECOVERY-UT-SPEC-02-002 復旧対象の判定
 <!-- hldocs:sec_id=sec_f8ef31fd51c296a4f223131b -->
