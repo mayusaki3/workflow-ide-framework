@@ -31,6 +31,21 @@ transport: [true_out]
 
 Root異常を通常変更と区別し、Projectと編集状態を保持する。通常Openと同じDirty確認および非破壊検査を適用し、承認のみでは未保存変更・Dirtyを消去しない。Open成立まで旧Projectを保持する。失敗・取消時は旧Framework・Application編集状態、Dirty、Registryおよびsessionを維持し、Openedを通知しない。成功時は新規セッションのRegistry・Watcher・検証状態を構築し、新セッションで変更通知を受けられる。旧検証結果は引き継がない。AdapterはOpen確定時にのみ1回呼び出され、失敗時は旧Application状態と旧Watcherを破棄せず、成功通知時には新Application状態と新Framework sessionを参照できる。保存済みデータはOpenによって変化しない。
 
+### 実機結合テスト手順（実装後）
+
+以下の枝番は既存の部品テストを再実行するだけでは確認できない、実際のKairi hostとApplicationの連携を対象とする。専用復旧機構や検証用Public APIは追加しない。状態を持つテストApplicationを用い、既存Event callback・デバッガ等で観測する。各試行で初期状態を復元し、旧／新のRoot、metadata、3 owner Dirty、Registry ID、編集中の値、保存ファイルの内容、Watcherの有無・同一性およびEvent列を記録する。
+
+| 枝番 | 操作 | 合格条件 |
+|---|---|---|
+| 001-01 | Rootが利用可能な状態でResourceを作成・削除する。別試行でRootを隔離先へ移動して消失させる。別試行でOS権限を変更して読み取り不能にする（テストプロセス自身のread_dir失敗を事前確認）。 | 通常変更と、消失／アクセス不能通知が区別される。Root異常だけでCloseせず旧状態を維持。OSでアクセス不能を再現できない場合は未実施と記録する。 |
+| 001-02 | Root復帰後、同一Root／別Rootをそれぞれ通常Openで選択し、Dirty確認で取消。別試行でDirty確認を承認してOpen判断待ちまで進め、その判断を取消。 | いずれも旧編集・Registry・Dirty・セッション・旧Watcherを保持し、確定APIを呼ばずOpenedなし。 |
+| 001-03 | Dirty確認承認後にApplicationの確定処理を失敗させる。別試行でFramework候補構築を失敗させる。 | Application／Frameworkの旧状態を保持。旧Watcherを切替理由で破棄せず、Openedなし。Framework候補失敗時は確定API呼出なし。 |
+| 001-04 | 通常保存と保存世代方式で、同一Rootの開き直しを即時Open／判断後Openのそれぞれで成立させる。 | 確定APIは1回。Openedも1回で通知時に新Application状態・新Framework状態が成立。旧WatcherはOpen成功時に破棄、新規Watcher・Registry・検証状態が構築される。保存済み内容不変。 |
+| 001-05 | 開き直し成立後、新しいWatcherの対象Resourceに変更を発生させる。別Root切替の試行では旧Rootにも変更を加える。 | 新セッションの通知と表示更新が成立。旧Watcherの通知・旧検証結果が新セッションの結果として反映されない。 |
+| 001-06 | Dirty状態でClose／Application終了を要求し、取消と破棄承認を個別に操作する。 | 取消時に旧状態を維持しClosed／Closingなし。承認後に既存Close／終了契約が成立する。Open用確定APIを呼び出さない。 |
+
+既存部品テストの再利用：`tests/project_directory_watcher.rs`（通知、drop後通知停止、監視対象識別）、`tests/project_panel_hybrid.rs` の `pp_hyb_012_project_lifecycle_drops_stale_notifications`、`tests/registry_lifecycle_integration.rs` の REG-LIFE-001／007、`tests/resource_state.rs` のRoot状態分離。これらは部品境界の回帰確認であり、上記host結合手順の代替ではない。
+
 ## SAVE-RECOVERY-IT-SPEC-002 Save Asによる復旧
 <!-- hldocs:sec_id=sec_07660ba1b8e8cd75dd124485 -->
 <!-- hldocs:ref=doc-20261124-020300Z-SR02#sec_f8ef31fd51c296a4f223131b -->
@@ -48,6 +63,15 @@ Root異常を通常変更と区別し、Projectと編集状態を保持する。
 ### 期待結果
 
 合意対象を保存し、世代整合性とID・論理参照を維持する。確定後のみ新ルートへ切替し、両保存成立をSave As成功として既存SavedAsを通知する。完全保存と欠落保存を保存結果で区別し、欠落参照を保持する。元Projectの保存内容を変更せず、再Open後も合意済み保存内容と参照を維持する。MissingのみではDirtyを維持せず、未保存のメモリ編集に対応するDirtyは維持する。
+
+### 実機結合テスト手順（実装後）
+
+| 枝番 | 操作 | 合格条件 |
+|---|---|---|
+| 002-01 | Root消失後、登録Resourceなし・Applicationの全データがメモリにあるProjectをSave Asし、再Openする。別試行でApplication保存を失敗させる。 | 成功時は完全保存・新Root・SavedAs1回・編集内容再読込。失敗時は旧状態とDirty維持・SavedAsなし。Controller境界の先行テストはUT-SPEC-02-001/16。 |
+| 002-02 | Root消失後に取得不能な登録Resourceが残るProjectでSave Asを要求し、欠落内容を確認する。別試行で同意、取消、同意外欠落、保存失敗を発生させる。 | Application / Project SAVE-RECOVERY仕様 §5〜7の同意と確定契約に従う。正常確定前のRoot切替・誤った完全保存表示・不承認時のSavedAsなし。欠落参照とIDを保持し、同意済み成功時に再Open可能。 |
+
+既存の保存世代・Save As回帰テスト（`tests/project_save_generation.rs`、`tests/project_lifecycle_integration.rs`）も実行する。現行Open先行テストの合格だけでは欠落救出機能の合格とはしない。
 
 ## SAVE-RECOVERY-IT-SPEC-003 欠落Resourceの再出現
 <!-- hldocs:sec_id=sec_f64ab56637a769b3521a84f5 -->
