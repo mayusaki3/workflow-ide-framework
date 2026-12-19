@@ -310,6 +310,13 @@
 - 本工程で変更するのはWorkLogのみ。実装、先行テスト正式配置、コンパイル、CI、カバレッジ100%確認および実機検証は未完了。RootUnavailable、Workspace UI復元失敗契約、欠落Save As救出全体、HLDocS全体監査は今回の実装範囲外として維持する。
 - 次工程：承認済み契約の製品コード・既存テスト呼出元・API Referenceを実装単位として変更し、先行テストを有効化して検証する。
 
+## Open確定API・共通Dirty確認の実装（2026-12-19）
+
+- developのb9f8ab3を基点に一時ブランチ `feature/open-commit-dirty` で実装。必須Adapter method 1件、型消去転送、ControllerのOpen／accept_openの確定順序およびDirty確認、既存UIの共通確認に限定した。
+- 既存候補照合を通常形式にも適用し、世代形式は同一検証済みgenerationを参照する。Rootが読めなくなった通常候補は確定できない。Application成功前に旧Framework状態は破棄しない。追加Public Reload／rollback／Eventなし。
+- 既存Adapter 8か所と全Controller呼出元を対応。REG-LIFE-007を実ファイルの検査経路に変更。先行16件をtests直下へ移動し、テスト仕様・API Referenceの配置／引数を同期した。他リポジトリは未変更。
+- ローカルRust環境なし。静的な呼出元照合のみ実施。CIでのコンパイル、全テスト、fmt、clippy、カバレッジ100%、実機検証は未確認。未検証のままdevelopへマージしない。次工程はPR上の検証結果確認と必要な修正。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

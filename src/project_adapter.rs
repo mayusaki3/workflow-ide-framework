@@ -21,12 +21,14 @@ pub trait ApplicationProjectAdapter {
 
     fn initialize_project(&mut self, context: &ProjectContext) -> Result<(), Self::Error>;
 
+    /// Inspect compatibility without changing active state or persisted data.
     fn inspect_project_data(
         &mut self,
         context: &ProjectContext,
         stored_data_version: Option<&str>,
     ) -> Result<ProjectDataCompatibility, Self::Error>;
 
+    /// Inspect consistency without changing active state or persisted data.
     fn check_project_consistency(
         &mut self,
         context: &ProjectContext,
@@ -35,7 +37,7 @@ pub trait ApplicationProjectAdapter {
     /// Inspect a committed generation using its isolated application directory.
     /// The project_root remains the stable project location for shared resources.
     /// None means the adapter has not opted in to generation-aware opening.
-    /// Implementations must not modify persisted data during inspection.
+    /// Implementations must not modify active state or persisted data during inspection.
     fn inspect_project_data_generation(
         &mut self,
         _project_root: &ProjectContext,
@@ -44,6 +46,18 @@ pub trait ApplicationProjectAdapter {
     ) -> Result<Option<(ProjectDataCompatibility, ProjectDataConsistency)>, Self::Error> {
         Ok(None)
     }
+
+    /// Read and activate the inspected project data, replacing active Application
+    /// state only on success. On error, preserve active state and persisted data.
+    /// project_root locates shared resources; data_context locates Application data
+    /// (the root for legacy storage, the validated generation for generation storage).
+    /// stored_data_version is the version from the inspected project metadata.
+    fn open_project_data(
+        &mut self,
+        project_root: &ProjectContext,
+        data_context: &ProjectContext,
+        stored_data_version: Option<&str>,
+    ) -> Result<(), Self::Error>;
 
     fn save_project_data(
         &mut self,

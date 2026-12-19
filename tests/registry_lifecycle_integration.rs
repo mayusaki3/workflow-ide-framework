@@ -22,6 +22,16 @@ use workflow_ide_framework::{
 struct App;
 impl ApplicationProjectAdapter for App {
     type Error = &'static str;
+
+    /// This fixture or sample has no editable Application payload to activate.
+    fn open_project_data(
+        &mut self,
+        _project_root: &ProjectContext,
+        _data_context: &ProjectContext,
+        _stored_data_version: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
     fn initialize_project(&mut self, _context: &ProjectContext) -> Result<(), Self::Error> {
         Ok(())
     }
@@ -103,7 +113,7 @@ fn reg_life_001_new_register_save_close_open_restores_stable_id() {
     assert_eq!(controller.close(false), ProjectCommandResult::Completed);
     assert!(controller.resource_registry().is_none());
     assert_eq!(
-        controller.open(root.clone(), &mut app),
+        controller.open(root.clone(), &mut app, false),
         ProjectCommandResult::Completed
     );
     assert_eq!(
@@ -154,7 +164,7 @@ fn reg_life_002_save_as_preserves_stable_id_and_restores_it() {
     );
     assert_eq!(controller.close(false), ProjectCommandResult::Completed);
     assert_eq!(
-        controller.open(destination.clone(), &mut app),
+        controller.open(destination.clone(), &mut app, false),
         ProjectCommandResult::Completed
     );
     assert_eq!(
@@ -242,7 +252,7 @@ fn reg_panel_001_restored_framework_registry_resolves_registered_project_panel_n
     );
     assert_eq!(controller.close(false), ProjectCommandResult::Completed);
     assert_eq!(
-        controller.open(root.clone(), &mut app),
+        controller.open(root.clone(), &mut app, false),
         ProjectCommandResult::Completed
     );
 
@@ -617,7 +627,7 @@ fn reg_app_008_project_panel_registration_persists_through_save_and_open() {
     assert!(!controller.has_unsaved_changes());
     assert_eq!(controller.close(false), ProjectCommandResult::Completed);
     assert_eq!(
-        controller.open(root.clone(), &mut app),
+        controller.open(root.clone(), &mut app, false),
         ProjectCommandResult::Completed
     );
     assert_eq!(
@@ -683,10 +693,6 @@ fn reg_life_006_restore_rejects_duplicate_normalized_references() {
 
 #[test]
 fn reg_life_007_failed_registry_accept_open_preserves_active_project() {
-    use workflow_ide_framework::project_open::{
-        FrameworkSettingsOpen, PendingResourceOperationOpen, ProjectOpenResult,
-    };
-
     let active_root = context("failed-open-active");
     let attempted_root = context("failed-open-target");
     let mut app = App;
@@ -716,14 +722,19 @@ fn reg_life_007_failed_registry_accept_open_preserves_active_project() {
         ],
         ..Default::default()
     };
-    let attempted = ProjectOpenResult {
-        project_file: previous_project.clone().unwrap(),
-        framework_settings: FrameworkSettingsOpen::Loaded(invalid_settings),
-        pending_resource_operation: PendingResourceOperationOpen::None,
-        application_compatibility: ProjectDataCompatibility::Compatible,
-        application_consistency: ProjectDataConsistency::Consistent,
-    };
-    let result = controller.accept_open(attempted_root.clone(), attempted);
+    // Persist a syntactically valid candidate whose Registry cannot be built.
+    fs::create_dir_all(attempted_root.framework_directory()).unwrap();
+    fs::write(
+        attempted_root.project_file_path(),
+        previous_project.as_ref().unwrap().to_toml().unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        attempted_root.framework_settings_path(),
+        invalid_settings.to_toml().unwrap(),
+    )
+    .unwrap();
+    let result = controller.open(attempted_root.clone(), &mut app, true);
     assert!(matches!(result, ProjectCommandResult::Failed(_)));
     assert_eq!(controller.project_file, previous_project);
     assert_eq!(controller.framework_settings, previous_settings);

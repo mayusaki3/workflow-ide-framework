@@ -398,6 +398,16 @@ struct StagedSaver {
 impl workflow_ide_framework::project_adapter::ApplicationProjectAdapter for StagedSaver {
     type Error = String;
 
+    /// This fixture or sample has no editable Application payload to activate.
+    fn open_project_data(
+        &mut self,
+        _project_root: &ProjectContext,
+        _data_context: &ProjectContext,
+        _stored_data_version: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
     fn initialize_project(&mut self, _: &ProjectContext) -> Result<(), String> {
         Ok(())
     }
@@ -1068,7 +1078,7 @@ fn controller_generation_fixture(
     .unwrap();
     let mut controller = ProjectController::new("org.example.test", "Test");
     assert_eq!(
-        controller.open(context.clone(), &mut app),
+        controller.open(context.clone(), &mut app, false),
         ProjectCommandResult::Completed
     );
     (root, context, controller)
@@ -1116,7 +1126,7 @@ fn controller_generation_save_round_trip_reopens_latest_snapshot() {
     assert!(!context.project_file_path().exists());
     let mut reopened = ProjectController::new("org.example.test", "Test");
     assert_eq!(
-        reopened.open(context.clone(), &mut app),
+        reopened.open(context.clone(), &mut app, false),
         ProjectCommandResult::Completed
     );
     assert_eq!(

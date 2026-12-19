@@ -1,7 +1,4 @@
-//! Test-first acceptance cases for SAVE-RECOVERY-UT-SPEC-02-001.
-//! Move this file to tests/project_open_commit.rs with the approved implementation.
-//! It intentionally targets the new Adapter method and proposed Controller
-//! confirmation arguments; do not enable it against the old public signatures.
+//! SAVE-RECOVERY-UT-SPEC-02-001: Open activation and Dirty confirmation.
 
 use std::{fs, path::PathBuf, sync::atomic::{AtomicU64, Ordering}};
 use workflow_ide_framework::{
