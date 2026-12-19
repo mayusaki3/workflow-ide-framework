@@ -317,6 +317,13 @@
 - 既存Adapter 8か所と全Controller呼出元を対応。REG-LIFE-007を実ファイルの検査経路に変更。先行16件をtests直下へ移動し、テスト仕様・API Referenceの配置／引数を同期した。他リポジトリは未変更。
 - ローカルRust環境なし。静的な呼出元照合のみ実施。CIでのコンパイル、全テスト、fmt、clippy、カバレッジ100%、実機検証は未確認。未検証のままdevelopへマージしない。次工程はPR上の検証結果確認と必要な修正。
 
+## Open確定APIの初回CI検証・静的解析修正（2026-12-19）
+
+- PR #8、commit 287b975、Actions run 50433146944。Windows・Ubuntu・macOSともライブラリとStep 1サンプルのビルド成功、cargo test --all-targets --all-features は各361件合格、失敗・ignoreなし。Open確定 UT-SPEC-02-001/01〜16 も各16件合格。
+- fmtはsrc/lib.rs、src/project_controller.rs、src/project_open.rs、tests/project_open_commit.rsの4ファイル・47差分。CIのrustfmt差分を最新の該当ソースへそのまま適用した。
+- Clippyは既存src/project_save_generation.rsのresource_metadata_is_unsafeに対するneedless_boolエラー（非Windows）の1件。cfg別の真偽式へ変更し、Windowsのreparse pointと全OSのsymlink判定を維持。規約の緩和・警告抑止・機能追加なし。Cargoのsoftbuffer未使用依存警告は別件であり変更しない。
+- 修正後CIは未確認。カバレッジ100%測定・UI実機検証は未実施。developへは未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

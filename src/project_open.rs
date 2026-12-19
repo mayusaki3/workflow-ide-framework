@@ -4,7 +4,8 @@ use crate::{
     project_lifecycle::{ProjectSession, ProjectStorageState},
     project_resource::{ProjectDataCompatibility, ProjectDataConsistency},
     project_save_generation::{
-        CommittedGenerationPaths, GenerationError, read_committed_generation, resolve_validated_committed_paths,
+        CommittedGenerationPaths, GenerationError, read_committed_generation,
+        resolve_validated_committed_paths,
     },
     resource_journal::ResourceOperationJournal,
 };

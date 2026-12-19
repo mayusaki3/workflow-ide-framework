@@ -1092,7 +1092,11 @@ struct ProjectUiState {
     message: Option<String>,
     new_project: Option<NewProjectDialogState>,
     folder_dialog: Option<ProjectFolderDialogState>,
-    pending_open: Option<(project::ProjectContext, project_open::ProjectOpenResult, bool)>,
+    pending_open: Option<(
+        project::ProjectContext,
+        project_open::ProjectOpenResult,
+        bool,
+    )>,
     pending_dirty: Option<PendingDirtyAction>,
     show_about: bool,
     project_properties: Option<ProjectPropertiesDialogState>,
@@ -2900,7 +2904,11 @@ impl FrameworkHost {
                                 Some(PendingDirtyAction::Close) => self.project_close(true),
                                 Some(PendingDirtyAction::Exit) => {
                                     self.project_close(true);
-                                    if self.project_controller.as_ref().is_none_or(|c| !c.is_open()) {
+                                    if self
+                                        .project_controller
+                                        .as_ref()
+                                        .is_none_or(|c| !c.is_open())
+                                    {
                                         self.application_events
                                             .emit(application_event::ApplicationEvent::Closing);
                                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -2936,7 +2944,8 @@ impl FrameworkHost {
                             )
                             .clicked()
                             && self.project_controller.is_some()
-                            && let Some((context, result, confirmed_dirty)) = self.project_ui.pending_open.take()
+                            && let Some((context, result, confirmed_dirty)) =
+                                self.project_ui.pending_open.take()
                         {
                             self.sync_unsaved_notifications();
                             if let (Some(controller), Some(adapter)) = (
@@ -2944,17 +2953,25 @@ impl FrameworkHost {
                                 self.project_adapter.as_deref_mut(),
                             ) {
                                 let outcome = controller.accept_open(
-                                    context.clone(), result, adapter, confirmed_dirty,
+                                    context.clone(),
+                                    result,
+                                    adapter,
+                                    confirmed_dirty,
                                 );
                                 let completed = matches!(
                                     outcome,
                                     project_controller::ProjectCommandResult::Completed
                                 );
-                                self.handle_project_result(outcome, Some((context, confirmed_dirty)));
+                                self.handle_project_result(
+                                    outcome,
+                                    Some((context, confirmed_dirty)),
+                                );
                                 if completed {
                                     self.record_current_project_in_history();
                                     self.restore_project_workspaces();
-                                    self.emit_project_event(project_event::ProjectEventKind::Opened);
+                                    self.emit_project_event(
+                                        project_event::ProjectEventKind::Opened,
+                                    );
                                 }
                             }
                         }

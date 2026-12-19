@@ -258,7 +258,10 @@ impl ProjectController {
                 }
                 context.clone()
             }
-            (Ok(ProjectStorageFormat::Generation), Some((expected_context, expected_application))) => {
+            (
+                Ok(ProjectStorageFormat::Generation),
+                Some((expected_context, expected_application)),
+            ) => {
                 use crate::project_save_generation::resolve_validated_committed_paths;
                 let paths =
                     match resolve_validated_committed_paths(&context, &self.application_id, |_| {
@@ -273,7 +276,10 @@ impl ProjectController {
                         Err(error) => return ProjectCommandResult::Failed(format!("{error:?}")),
                     };
                 let data_context = ProjectContext::new(
-                    paths.project_file.parent().expect("generation project has parent"),
+                    paths
+                        .project_file
+                        .parent()
+                        .expect("generation project has parent"),
                 );
                 if data_context != expected_context {
                     return ProjectCommandResult::Failed(
