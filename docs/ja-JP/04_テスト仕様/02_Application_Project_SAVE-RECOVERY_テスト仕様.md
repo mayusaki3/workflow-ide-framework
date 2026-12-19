@@ -36,7 +36,7 @@ Closeせずmetadata、Framework状態、Registry、Application状態、未保存
 
 ### テストコード対応（実装前）
 
-Open確定契約の先行テストは `tests/pending/project_open_commit.rs` に配置する。新必須Adapter methodおよびControllerのDirty承認引数を前提とするため、製品実装前にはCargoの自動検出対象に含めない。製品実装時に `tests/project_open_commit.rs` へ移し、既存テストと共に実行する。
+Open確定契約のテストは `tests/project_open_commit.rs` に配置し、新必須Adapter methodおよびControllerのDirty承認引数を使用する。Cargoの自動検出対象として既存テストと共に実行する。
 
 | テスト番号（SAVE-RECOVERY-UT-SPEC-02-001の枝番） | 検証内容 |
 |---|---|

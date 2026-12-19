@@ -1,12 +1,15 @@
-//! Test-first acceptance cases for SAVE-RECOVERY-UT-SPEC-02-001.
-//! Move this file to tests/project_open_commit.rs with the approved implementation.
-//! It intentionally targets the new Adapter method and proposed Controller
-//! confirmation arguments; do not enable it against the old public signatures.
+//! SAVE-RECOVERY-UT-SPEC-02-001: Open activation and Dirty confirmation.
 
-use std::{fs, path::PathBuf, sync::atomic::{AtomicU64, Ordering}};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+};
 use workflow_ide_framework::{
     framework_settings::{FrameworkSettings, StoredResourceEntry, StoredResourceScope},
-    project::{ApplicationMetadata, ProjectContext, ProjectFile, ProjectMetadata, PROJECT_FORMAT_VERSION},
+    project::{
+        ApplicationMetadata, PROJECT_FORMAT_VERSION, ProjectContext, ProjectFile, ProjectMetadata,
+    },
     project_adapter::ApplicationProjectAdapter,
     project_controller::{ProjectCommandResult, ProjectController},
     project_resource::{ProjectDataCompatibility, ProjectDataConsistency, ProjectDirtyState},
@@ -23,7 +26,9 @@ impl Fixture {
     fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
-            "wfide-open-commit-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)
+            "wfide-open-commit-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&path).unwrap();
         Self(path)
@@ -35,19 +40,28 @@ impl Fixture {
     }
 }
 impl Drop for Fixture {
-    fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
 }
 
 /// Construct a real saved project with a distinct Registry entry and payload.
 fn metadata(name: &str, version: Option<&str>) -> ProjectFile {
     ProjectFile {
         project: ProjectMetadata {
-            format_version: PROJECT_FORMAT_VERSION, name: name.into(), description: None,
-            language: "en-US".into(), save_id: "save-1".into(), saved_at: "now".into(),
+            format_version: PROJECT_FORMAT_VERSION,
+            name: name.into(),
+            description: None,
+            language: "en-US".into(),
+            save_id: "save-1".into(),
+            saved_at: "now".into(),
         },
         application: ApplicationMetadata {
-            id: APP_ID.into(), name: "Open test".into(), description: None,
-            language: "en-US".into(), data_version: version.map(str::to_owned),
+            id: APP_ID.into(),
+            name: "Open test".into(),
+            description: None,
+            language: "en-US".into(),
+            data_version: version.map(str::to_owned),
         },
     }
 }
@@ -55,7 +69,8 @@ fn settings(name: &str) -> FrameworkSettings {
     FrameworkSettings {
         save_id: Some("save-1".into()),
         resources: vec![StoredResourceEntry {
-            resource_id: name.into(), scope: StoredResourceScope::Project,
+            resource_id: name.into(),
+            scope: StoredResourceScope::Project,
             path: PathBuf::from(format!("{name}.urdf")),
         }],
         ..Default::default()
@@ -64,8 +79,16 @@ fn settings(name: &str) -> FrameworkSettings {
 fn legacy(context: &ProjectContext, name: &str, version: Option<&str>) {
     fs::create_dir_all(context.framework_directory()).unwrap();
     fs::create_dir_all(context.application_directory()).unwrap();
-    fs::write(context.project_file_path(), metadata(name, version).to_toml().unwrap()).unwrap();
-    fs::write(context.framework_settings_path(), settings(name).to_toml().unwrap()).unwrap();
+    fs::write(
+        context.project_file_path(),
+        metadata(name, version).to_toml().unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        context.framework_settings_path(),
+        settings(name).to_toml().unwrap(),
+    )
+    .unwrap();
     fs::write(context.application_directory().join("data"), name).unwrap();
 }
 fn generation(context: &ProjectContext, pending: bool) -> ProjectContext {
@@ -74,15 +97,28 @@ fn generation(context: &ProjectContext, pending: bool) -> ProjectContext {
     let stage = begin_generation(context, "snapshot").unwrap();
     fs::create_dir_all(stage.join("application")).unwrap();
     fs::write(stage.join("application/data"), "generation").unwrap();
-    fs::write(stage.join("project.toml"), metadata("generation", Some("gen-v1")).to_toml().unwrap()).unwrap();
-    fs::write(stage.join("framework_settings.toml"), settings("generation").to_toml().unwrap()).unwrap();
+    fs::write(
+        stage.join("project.toml"),
+        metadata("generation", Some("gen-v1")).to_toml().unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        stage.join("framework_settings.toml"),
+        settings("generation").to_toml().unwrap(),
+    )
+    .unwrap();
     validate_and_commit_generation(context, "snapshot", APP_ID, "save-1", |_| Ok(())).unwrap();
     if pending {
         ResourceOperationJournal {
-            format_version: 1, operation_id: "pending".into(),
-            kind: StoredOperationKind::Delete, execution_route: StoredExecutionRoute::Framework,
-            items: vec![], application: None,
-        }.save(context).unwrap();
+            format_version: 1,
+            operation_id: "pending".into(),
+            kind: StoredOperationKind::Delete,
+            execution_route: StoredExecutionRoute::Framework,
+            items: vec![],
+            application: None,
+        }
+        .save(context)
+        .unwrap();
     }
     ProjectContext::new(generation_path(context, "snapshot").unwrap())
 }
@@ -101,52 +137,113 @@ struct App {
 }
 impl ApplicationProjectAdapter for App {
     type Error = String;
-    fn initialize_project(&mut self, _: &ProjectContext) -> Result<(), String> { Ok(()) }
-    fn inspect_project_data(&mut self, _: &ProjectContext, _: Option<&str>) -> Result<ProjectDataCompatibility, String> {
+    fn initialize_project(&mut self, _: &ProjectContext) -> Result<(), String> {
+        Ok(())
+    }
+    fn inspect_project_data(
+        &mut self,
+        _: &ProjectContext,
+        _: Option<&str>,
+    ) -> Result<ProjectDataCompatibility, String> {
         self.calls.push("inspect");
-        if self.fail == Some("inspect") { return Err("inspect failure".into()); }
+        if self.fail == Some("inspect") {
+            return Err("inspect failure".into());
+        }
         if self.incompatible {
-            return Ok(ProjectDataCompatibility::Incompatible { reason: None, handled: false });
+            return Ok(ProjectDataCompatibility::Incompatible {
+                reason: None,
+                handled: false,
+            });
         }
         if self.converted {
-            return Ok(ProjectDataCompatibility::Converted { reason: None, handled: false });
+            return Ok(ProjectDataCompatibility::Converted {
+                reason: None,
+                handled: false,
+            });
         }
         Ok(ProjectDataCompatibility::Compatible)
     }
-    fn check_project_consistency(&mut self, _: &ProjectContext) -> Result<ProjectDataConsistency, String> {
+    fn check_project_consistency(
+        &mut self,
+        _: &ProjectContext,
+    ) -> Result<ProjectDataConsistency, String> {
         self.calls.push("consistency");
-        if self.fail == Some("consistency") { return Err("consistency failure".into()); }
+        if self.fail == Some("consistency") {
+            return Err("consistency failure".into());
+        }
         if let Some(can_open) = self.inconsistent {
             return Ok(ProjectDataConsistency::Inconsistent {
-                reason: None, can_open, can_recover: false, handled: false,
+                reason: None,
+                can_open,
+                can_recover: false,
+                handled: false,
             });
         }
         Ok(ProjectDataConsistency::Consistent)
     }
-    fn inspect_project_data_generation(&mut self, _: &ProjectContext, _: &ProjectContext, _: Option<&str>)
-        -> Result<Option<(ProjectDataCompatibility, ProjectDataConsistency)>, String> {
+    fn inspect_project_data_generation(
+        &mut self,
+        _: &ProjectContext,
+        _: &ProjectContext,
+        _: Option<&str>,
+    ) -> Result<Option<(ProjectDataCompatibility, ProjectDataConsistency)>, String> {
         self.calls.push("generation-inspect");
-        if self.fail == Some("generation-inspect") { return Err("generation inspection failure".into()); }
-        Ok(Some((ProjectDataCompatibility::Compatible, ProjectDataConsistency::Consistent)))
+        if self.fail == Some("generation-inspect") {
+            return Err("generation inspection failure".into());
+        }
+        Ok(Some((
+            ProjectDataCompatibility::Compatible,
+            ProjectDataConsistency::Consistent,
+        )))
     }
-    fn open_project_data(&mut self, root: &ProjectContext, data: &ProjectContext, version: Option<&str>) -> Result<(), String> {
+    fn open_project_data(
+        &mut self,
+        root: &ProjectContext,
+        data: &ProjectContext,
+        version: Option<&str>,
+    ) -> Result<(), String> {
         self.calls.push("activate");
-        self.opened.push((root.clone(), data.clone(), version.map(str::to_owned)));
-        let candidate = fs::read_to_string(data.application_directory().join("data")).map_err(|e| e.to_string())?;
-        if self.fail == Some("activate") { return Err("activation failure".into()); }
-        self.active = if self.converted { format!("converted:{candidate}") } else { candidate };
+        self.opened
+            .push((root.clone(), data.clone(), version.map(str::to_owned)));
+        let candidate = fs::read_to_string(data.application_directory().join("data"))
+            .map_err(|e| e.to_string())?;
+        if self.fail == Some("activate") {
+            return Err("activation failure".into());
+        }
+        self.active = if self.converted {
+            format!("converted:{candidate}")
+        } else {
+            candidate
+        };
         Ok(())
     }
-    fn save_project_data(&mut self, _: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
+    fn save_project_data(
+        &mut self,
+        _: &ProjectContext,
+        _: &str,
+    ) -> Result<ApplicationSaveResult, String> {
         panic!("Open must not Save")
     }
-    fn save_project_data_as(&mut self, _: Option<&ProjectContext>, destination: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
+    fn save_project_data_as(
+        &mut self,
+        _: Option<&ProjectContext>,
+        destination: &ProjectContext,
+        _: &str,
+    ) -> Result<ApplicationSaveResult, String> {
         assert!(self.rescue_enabled, "Open must not Save As");
         self.calls.push("save-as");
-        if self.fail == Some("save-as") { return Err("rescue failure".into()); }
+        if self.fail == Some("save-as") {
+            return Err("rescue failure".into());
+        }
         fs::create_dir_all(destination.application_directory()).map_err(|e| e.to_string())?;
-        fs::write(destination.application_directory().join("data"), &self.active).map_err(|e| e.to_string())?;
-        Ok(ApplicationSaveResult { data_version: Some("rescue-v1".into()) })
+        fs::write(
+            destination.application_directory().join("data"),
+            &self.active,
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(ApplicationSaveResult {
+            data_version: Some("rescue-v1".into()),
+        })
     }
 }
 
@@ -156,9 +253,16 @@ fn old(f: &Fixture) -> (ProjectController, App, ProjectContext) {
     legacy(&context, "old", Some("old-v"));
     let mut app = App::default();
     let mut controller = ProjectController::new(APP_ID, "Open test");
-    assert_eq!(controller.open(context.clone(), &mut app, false), ProjectCommandResult::Completed);
+    assert_eq!(
+        controller.open(context.clone(), &mut app, false),
+        ProjectCommandResult::Completed
+    );
     app.active = "unsaved-edit".into();
-    controller.session.as_mut().unwrap().dirty = ProjectDirtyState { metadata: true, framework: true, application: true };
+    controller.session.as_mut().unwrap().dirty = ProjectDirtyState {
+        metadata: true,
+        framework: true,
+        application: true,
+    };
     app.calls.clear();
     app.opened.clear();
     (controller, app, context)
@@ -168,12 +272,21 @@ fn old(f: &Fixture) -> (ProjectController, App, ProjectContext) {
 fn unchanged(c: &ProjectController, a: &App, old: &ProjectContext, dirty: ProjectDirtyState) {
     assert_eq!(c.session.as_ref().unwrap().context(), Some(old));
     assert_eq!(c.session.as_ref().unwrap().dirty, dirty);
-    assert_eq!(c.session.as_ref().unwrap().current_save_id.as_deref(), Some("save-1"));
-    assert_eq!(c.project_file.as_ref(), Some(&metadata("old", Some("old-v"))));
+    assert_eq!(
+        c.session.as_ref().unwrap().current_save_id.as_deref(),
+        Some("save-1")
+    );
+    assert_eq!(
+        c.project_file.as_ref(),
+        Some(&metadata("old", Some("old-v")))
+    );
     assert_eq!(c.framework_settings, settings("old"));
     assert_eq!(c.resource_registry, settings("old").to_registry().unwrap());
     assert_eq!(a.active, "unsaved-edit");
-    assert_eq!(fs::read_to_string(old.application_directory().join("data")).unwrap(), "old");
+    assert_eq!(
+        fs::read_to_string(old.application_directory().join("data")).unwrap(),
+        "old"
+    );
 }
 
 /// UT-SPEC-02-001/01: each owner independently requires confirmation; Close uses the same gate.
@@ -184,13 +297,25 @@ fn sr_ut_02_001_01_each_dirty_owner() {
     let new = f.context("new");
     legacy(&new, "new", None);
     for dirty in [
-        ProjectDirtyState { metadata: true, ..Default::default() },
-        ProjectDirtyState { framework: true, ..Default::default() },
-        ProjectDirtyState { application: true, ..Default::default() },
+        ProjectDirtyState {
+            metadata: true,
+            ..Default::default()
+        },
+        ProjectDirtyState {
+            framework: true,
+            ..Default::default()
+        },
+        ProjectDirtyState {
+            application: true,
+            ..Default::default()
+        },
     ] {
         c.session.as_mut().unwrap().dirty = dirty;
         for target in [&new, &old] {
-            assert_eq!(c.open((*target).clone(), &mut a, false), ProjectCommandResult::NeedsDirtyConfirmation);
+            assert_eq!(
+                c.open((*target).clone(), &mut a, false),
+                ProjectCommandResult::NeedsDirtyConfirmation
+            );
             unchanged(&c, &a, &old, dirty);
             assert!(a.opened.is_empty());
         }
@@ -209,9 +334,15 @@ fn sr_ut_02_001_02_clean_open() {
         a.active = "old".into();
         let new = f.context("new");
         legacy(&new, "new", version);
-        assert_eq!(c.open(new.clone(), &mut a, false), ProjectCommandResult::Completed);
+        assert_eq!(
+            c.open(new.clone(), &mut a, false),
+            ProjectCommandResult::Completed
+        );
         assert_eq!(a.calls, ["inspect", "consistency", "activate"]);
-        assert_eq!(a.opened, [(new.clone(), new.clone(), version.map(str::to_owned))]);
+        assert_eq!(
+            a.opened,
+            [(new.clone(), new.clone(), version.map(str::to_owned))]
+        );
         assert_eq!(a.active, "new");
         assert_eq!(c.session.as_ref().unwrap().context(), Some(&new));
         assert_eq!(c.resource_registry, settings("new").to_registry().unwrap());
@@ -224,7 +355,10 @@ fn sr_ut_02_001_02_clean_open() {
 fn sr_ut_02_001_03_same_root() {
     let f = Fixture::new();
     let (mut c, mut a, old) = old(&f);
-    assert_eq!(c.open(old.clone(), &mut a, true), ProjectCommandResult::Completed);
+    assert_eq!(
+        c.open(old.clone(), &mut a, true),
+        ProjectCommandResult::Completed
+    );
     assert_eq!(a.active, "old");
     assert_eq!(a.opened, [(old.clone(), old.clone(), Some("old-v".into()))]);
     assert_eq!(a.calls, ["inspect", "consistency", "activate"]);
@@ -241,10 +375,16 @@ fn sr_ut_02_001_04_failed_open() {
         let new = f.context("new");
         legacy(&new, "new", None);
         a.fail = Some(failure);
-        assert!(matches!(c.open(new.clone(), &mut a, true), ProjectCommandResult::Failed(_)));
+        assert!(matches!(
+            c.open(new.clone(), &mut a, true),
+            ProjectCommandResult::Failed(_)
+        ));
         unchanged(&c, &a, &old, dirty);
         assert_eq!(a.opened.len(), if failure == "activate" { 1 } else { 0 });
-        assert_eq!(fs::read_to_string(new.application_directory().join("data")).unwrap(), "new");
+        assert_eq!(
+            fs::read_to_string(new.application_directory().join("data")).unwrap(),
+            "new"
+        );
     }
 }
 
@@ -259,7 +399,10 @@ fn sr_ut_02_001_05_framework_failure() {
     let mut invalid = settings("new");
     invalid.resources.push(invalid.resources[0].clone());
     fs::write(new.framework_settings_path(), invalid.to_toml().unwrap()).unwrap();
-    assert!(matches!(c.open(new, &mut a, true), ProjectCommandResult::Failed(_)));
+    assert!(matches!(
+        c.open(new, &mut a, true),
+        ProjectCommandResult::Failed(_)
+    ));
     assert!(a.opened.is_empty());
     unchanged(&c, &a, &old, dirty);
 }
@@ -279,7 +422,10 @@ fn sr_ut_02_001_06_decision() {
     };
     unchanged(&c, &a, &old, dirty);
     assert!(a.opened.is_empty());
-    assert_eq!(c.accept_open(new.clone(), result, &mut a, false), ProjectCommandResult::NeedsDirtyConfirmation);
+    assert_eq!(
+        c.accept_open(new.clone(), result, &mut a, false),
+        ProjectCommandResult::NeedsDirtyConfirmation
+    );
     unchanged(&c, &a, &old, dirty);
     assert!(a.opened.is_empty());
     // Retry the existing Open operation rather than reusing a rejected candidate.
@@ -287,11 +433,17 @@ fn sr_ut_02_001_06_decision() {
         ProjectCommandResult::NeedsOpenDecision(r) => r,
         other => panic!("expected decision, got {other:?}"),
     };
-    assert_eq!(c.accept_open(new.clone(), result, &mut a, true), ProjectCommandResult::Completed);
+    assert_eq!(
+        c.accept_open(new.clone(), result, &mut a, true),
+        ProjectCommandResult::Completed
+    );
     assert_eq!(a.active, "converted:new");
     assert_eq!(a.opened, [(new.clone(), new.clone(), Some("v1".into()))]);
     assert!(c.session.as_ref().unwrap().dirty.application);
-    assert_eq!(fs::read_to_string(new.application_directory().join("data")).unwrap(), "new");
+    assert_eq!(
+        fs::read_to_string(new.application_directory().join("data")).unwrap(),
+        "new"
+    );
 }
 
 /// UT-SPEC-02-001/07: incompatible data cannot be accepted even with confirmation.
@@ -307,7 +459,10 @@ fn sr_ut_02_001_07_incompatible() {
         ProjectCommandResult::NeedsOpenDecision(r) => r,
         other => panic!("expected decision, got {other:?}"),
     };
-    assert!(matches!(c.accept_open(new, result, &mut a, true), ProjectCommandResult::Failed(_)));
+    assert!(matches!(
+        c.accept_open(new, result, &mut a, true),
+        ProjectCommandResult::Failed(_)
+    ));
     assert!(a.opened.is_empty());
     unchanged(&c, &a, &old, dirty);
 }
@@ -323,17 +478,33 @@ fn sr_ut_02_001_08_generation_context() {
         let data = generation(&new, pending);
         let outcome = c.open(new.clone(), &mut a, true);
         if pending {
-            let ProjectCommandResult::NeedsOpenDecision(result) = outcome else { panic!("expected decision"); };
+            let ProjectCommandResult::NeedsOpenDecision(result) = outcome else {
+                panic!("expected decision");
+            };
             unchanged(&c, &a, &old, dirty);
             assert!(a.opened.is_empty());
-            assert_eq!(c.accept_open(new.clone(), result, &mut a, true), ProjectCommandResult::Completed);
-        } else { assert_eq!(outcome, ProjectCommandResult::Completed); }
+            assert_eq!(
+                c.accept_open(new.clone(), result, &mut a, true),
+                ProjectCommandResult::Completed
+            );
+        } else {
+            assert_eq!(outcome, ProjectCommandResult::Completed);
+        }
         assert_eq!(a.calls, ["generation-inspect", "activate"]);
-        assert_eq!(a.opened, [(new.clone(), data.clone(), Some("gen-v1".into()))]);
+        assert_eq!(
+            a.opened,
+            [(new.clone(), data.clone(), Some("gen-v1".into()))]
+        );
         assert_eq!(a.active, "generation");
         assert_eq!(c.session.as_ref().unwrap().context(), Some(&new));
-        assert_eq!(fs::read_to_string(data.application_directory().join("data")).unwrap(), "generation");
-        assert_eq!(fs::read_to_string(new.application_directory().join("data")).unwrap(), "stale-legacy");
+        assert_eq!(
+            fs::read_to_string(data.application_directory().join("data")).unwrap(),
+            "generation"
+        );
+        assert_eq!(
+            fs::read_to_string(new.application_directory().join("data")).unwrap(),
+            "stale-legacy"
+        );
     }
 }
 
@@ -347,10 +518,16 @@ fn sr_ut_02_001_09_generation_failure() {
         let new = f.context("new");
         let data = generation(&new, false);
         a.fail = Some(failure);
-        assert!(matches!(c.open(new, &mut a, true), ProjectCommandResult::Failed(_)));
+        assert!(matches!(
+            c.open(new, &mut a, true),
+            ProjectCommandResult::Failed(_)
+        ));
         assert_eq!(a.opened.len(), if failure == "activate" { 1 } else { 0 });
         unchanged(&c, &a, &old, dirty);
-        assert_eq!(fs::read_to_string(data.application_directory().join("data")).unwrap(), "generation");
+        assert_eq!(
+            fs::read_to_string(data.application_directory().join("data")).unwrap(),
+            "generation"
+        );
     }
 }
 
@@ -366,10 +543,16 @@ fn sr_ut_02_001_10_generation_stale_candidate() {
         panic!("expected decision");
     };
     fs::write(data.application_directory().join("data"), "external change").unwrap();
-    assert!(matches!(c.accept_open(new, result, &mut a, true), ProjectCommandResult::Failed(_)));
+    assert!(matches!(
+        c.accept_open(new, result, &mut a, true),
+        ProjectCommandResult::Failed(_)
+    ));
     assert!(a.opened.is_empty());
     unchanged(&c, &a, &old, dirty);
-    assert_eq!(fs::read_to_string(data.application_directory().join("data")).unwrap(), "external change");
+    assert_eq!(
+        fs::read_to_string(data.application_directory().join("data")).unwrap(),
+        "external change"
+    );
 }
 
 /// UT-SPEC-02-001/11: accepted legacy/generation decision can still fail activation.
@@ -386,12 +569,16 @@ fn sr_ut_02_001_11_decision_activation_failure() {
             legacy(&new, "new", None);
             a.converted = true;
         }
-        let ProjectCommandResult::NeedsOpenDecision(result) = c.open(new.clone(), &mut a, true) else {
+        let ProjectCommandResult::NeedsOpenDecision(result) = c.open(new.clone(), &mut a, true)
+        else {
             panic!("expected decision");
         };
         assert!(a.opened.is_empty());
         a.fail = Some("activate");
-        assert!(matches!(c.accept_open(new, result, &mut a, true), ProjectCommandResult::Failed(_)));
+        assert!(matches!(
+            c.accept_open(new, result, &mut a, true),
+            ProjectCommandResult::Failed(_)
+        ));
         assert_eq!(a.opened.len(), 1);
         unchanged(&c, &a, &old, dirty);
     }
@@ -405,14 +592,20 @@ fn sr_ut_02_001_12_missing_root_reopen() {
     let dirty = c.session.as_ref().unwrap().dirty;
     let moved = f.0.join("disconnected");
     fs::rename(old.root(), &moved).unwrap();
-    assert!(matches!(c.open(old.clone(), &mut a, true), ProjectCommandResult::Failed(_)));
+    assert!(matches!(
+        c.open(old.clone(), &mut a, true),
+        ProjectCommandResult::Failed(_)
+    ));
     assert!(a.opened.is_empty());
     assert_eq!(c.session.as_ref().unwrap().context(), Some(&old));
     assert_eq!(a.active, "unsaved-edit");
     assert_eq!(c.session.as_ref().unwrap().dirty, dirty);
     fs::rename(&moved, old.root()).unwrap();
     unchanged(&c, &a, &old, dirty);
-    assert_eq!(c.open(old.clone(), &mut a, true), ProjectCommandResult::Completed);
+    assert_eq!(
+        c.open(old.clone(), &mut a, true),
+        ProjectCommandResult::Completed
+    );
     assert_eq!(a.active, "old");
     assert!(!c.has_unsaved_changes());
 }
@@ -424,8 +617,14 @@ fn sr_ut_02_001_13_first_open_failure() {
     let new = f.context("new");
     legacy(&new, "new", None);
     let mut c = ProjectController::new(APP_ID, "Open test");
-    let mut a = App { fail: Some("activate"), ..Default::default() };
-    assert!(matches!(c.open(new, &mut a, false), ProjectCommandResult::Failed(_)));
+    let mut a = App {
+        fail: Some("activate"),
+        ..Default::default()
+    };
+    assert!(matches!(
+        c.open(new, &mut a, false),
+        ProjectCommandResult::Failed(_)
+    ));
     assert_eq!(a.opened.len(), 1);
     assert!(a.active.is_empty());
     assert!(!c.is_open());
@@ -443,7 +642,8 @@ fn sr_ut_02_001_14_inconsistent_data() {
         let new = f.context("new");
         legacy(&new, "new", None);
         a.inconsistent = Some(can_open);
-        let ProjectCommandResult::NeedsOpenDecision(result) = c.open(new.clone(), &mut a, true) else {
+        let ProjectCommandResult::NeedsOpenDecision(result) = c.open(new.clone(), &mut a, true)
+        else {
             panic!("expected decision");
         };
         unchanged(&c, &a, &old, dirty);
@@ -471,7 +671,10 @@ fn sr_ut_02_001_15_non_directory_root() {
     let moved = f.0.join("original");
     fs::rename(old.root(), &moved).unwrap();
     fs::write(old.root(), "not a project directory").unwrap();
-    assert!(matches!(c.open(old.clone(), &mut a, true), ProjectCommandResult::Failed(_)));
+    assert!(matches!(
+        c.open(old.clone(), &mut a, true),
+        ProjectCommandResult::Failed(_)
+    ));
     assert!(a.opened.is_empty());
     assert_eq!(c.session.as_ref().unwrap().context(), Some(&old));
     assert_eq!(c.session.as_ref().unwrap().dirty, dirty);
@@ -495,10 +698,15 @@ fn sr_ut_02_001_16_complete_rescue_without_root() {
         fs::write(old.framework_settings_path(), empty.to_toml().unwrap()).unwrap();
         let mut c = ProjectController::new(APP_ID, "Open test");
         let mut a = App::default();
-        assert_eq!(c.open(old.clone(), &mut a, false), ProjectCommandResult::Completed);
+        assert_eq!(
+            c.open(old.clone(), &mut a, false),
+            ProjectCommandResult::Completed
+        );
         a.active = "unsaved-edit".into();
         c.session.as_mut().unwrap().dirty = ProjectDirtyState {
-            metadata: true, framework: true, application: true,
+            metadata: true,
+            framework: true,
+            application: true,
         };
         let session_before = c.session.clone();
         let metadata_before = c.project_file.clone();
@@ -511,13 +719,24 @@ fn sr_ut_02_001_16_complete_rescue_without_root() {
         let new = f.context("rescue");
         a.calls.clear();
         a.rescue_enabled = true;
-        if fail { a.fail = Some("save-as"); }
+        if fail {
+            a.fail = Some("save-as");
+        }
         let outcome = c.save_as(new.clone(), "rescued", &mut a, "rescue-save", "now");
         assert_eq!(a.calls, ["save-as"]);
         assert_eq!(a.active, "unsaved-edit");
-        assert_eq!(fs::read(moved.join("project.toml")).unwrap(), original_metadata);
-        assert_eq!(fs::read(moved.join("framework/framework_settings.toml")).unwrap(), original_settings);
-        assert_eq!(fs::read_to_string(moved.join("application/data")).unwrap(), "old");
+        assert_eq!(
+            fs::read(moved.join("project.toml")).unwrap(),
+            original_metadata
+        );
+        assert_eq!(
+            fs::read(moved.join("framework/framework_settings.toml")).unwrap(),
+            original_settings
+        );
+        assert_eq!(
+            fs::read_to_string(moved.join("application/data")).unwrap(),
+            "old"
+        );
         if fail {
             assert!(matches!(outcome, ProjectCommandResult::Failed(_)));
             assert_eq!(c.session, session_before);
@@ -529,11 +748,28 @@ fn sr_ut_02_001_16_complete_rescue_without_root() {
             assert_eq!(outcome, ProjectCommandResult::Completed);
             assert_eq!(c.session.as_ref().unwrap().context(), Some(&new));
             assert!(!c.has_unsaved_changes());
-            assert_eq!(fs::read_to_string(new.application_directory().join("data")).unwrap(), "unsaved-edit");
-            assert_eq!(c.open(new.clone(), &mut a, false), ProjectCommandResult::Completed);
+            assert_eq!(
+                fs::read_to_string(new.application_directory().join("data")).unwrap(),
+                "unsaved-edit"
+            );
+            assert_eq!(
+                c.open(new.clone(), &mut a, false),
+                ProjectCommandResult::Completed
+            );
             assert_eq!(a.active, "unsaved-edit");
-            assert_eq!(c.project_file.as_ref().unwrap().project.save_id, "rescue-save");
-            assert_eq!(c.project_file.as_ref().unwrap().application.data_version.as_deref(), Some("rescue-v1"));
+            assert_eq!(
+                c.project_file.as_ref().unwrap().project.save_id,
+                "rescue-save"
+            );
+            assert_eq!(
+                c.project_file
+                    .as_ref()
+                    .unwrap()
+                    .application
+                    .data_version
+                    .as_deref(),
+                Some("rescue-v1")
+            );
         }
     }
 }

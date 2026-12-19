@@ -4,7 +4,8 @@ use crate::{
     project_lifecycle::{ProjectSession, ProjectStorageState},
     project_resource::{ProjectDataCompatibility, ProjectDataConsistency},
     project_save_generation::{
-        GenerationError, read_committed_generation, resolve_validated_committed_paths,
+        CommittedGenerationPaths, GenerationError, read_committed_generation,
+        resolve_validated_committed_paths,
     },
     resource_journal::ResourceOperationJournal,
 };
@@ -143,6 +144,16 @@ pub fn inspect_committed_generation(
     else {
         return Ok(None);
     };
+    inspect_generation_paths(context, expected_application_id, application, &paths).map(Some)
+}
+
+/// Inspect exactly the committed paths already resolved by the controller.
+pub(crate) fn inspect_generation_paths(
+    context: &ProjectContext,
+    expected_application_id: &str,
+    application: &mut dyn crate::project_adapter_erased::ErasedApplicationProjectAdapter,
+    paths: &CommittedGenerationPaths,
+) -> Result<ProjectOpenResult, ProjectOpenError> {
     let project_text =
         fs::read_to_string(&paths.project_file).map_err(ProjectOpenError::ReadProject)?;
     let project_file = ProjectFile::from_toml(&project_text, expected_application_id)
@@ -176,13 +187,13 @@ pub fn inspect_committed_generation(
             reason: error.to_string(),
         },
     };
-    Ok(Some(ProjectOpenResult {
+    Ok(ProjectOpenResult {
         project_file,
         framework_settings: FrameworkSettingsOpen::Loaded(settings),
         pending_resource_operation,
         application_compatibility,
         application_consistency,
-    }))
+    })
 }
 
 pub fn open_requires_user_decision(result: &ProjectOpenResult) -> bool {

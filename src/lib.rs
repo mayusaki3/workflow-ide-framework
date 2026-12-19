@@ -271,6 +271,16 @@ mod registry_callback_tests {
     impl ApplicationProjectAdapter for Adapter {
         type Error = &'static str;
 
+        /// This fixture or sample has no editable Application payload to activate.
+        fn open_project_data(
+            &mut self,
+            _project_root: &ProjectContext,
+            _data_context: &ProjectContext,
+            _stored_data_version: Option<&str>,
+        ) -> Result<(), Self::Error> {
+            Ok(())
+        }
+
         fn initialize_project(&mut self, _: &ProjectContext) -> Result<(), Self::Error> {
             Ok(())
         }
@@ -371,7 +381,7 @@ mod registry_callback_tests {
             Some(&mut controller)
         ));
         assert_eq!(
-            controller.open(context, &mut adapter),
+            controller.open(context, &mut adapter, false),
             ProjectCommandResult::Completed
         );
         assert!(dispatch_registry_access(
@@ -1070,14 +1080,24 @@ struct ProjectFolderDialogState {
     delete_folder_error: Option<String>,
 }
 
+/// The operation to resume after the shared unsaved-changes dialog.
+enum PendingDirtyAction {
+    Open(std::path::PathBuf),
+    Close,
+    Exit,
+}
+
 #[derive(Default)]
 struct ProjectUiState {
     message: Option<String>,
     new_project: Option<NewProjectDialogState>,
     folder_dialog: Option<ProjectFolderDialogState>,
-    pending_open: Option<(project::ProjectContext, project_open::ProjectOpenResult)>,
-    confirm_close: bool,
-    exit_after_close: bool,
+    pending_open: Option<(
+        project::ProjectContext,
+        project_open::ProjectOpenResult,
+        bool,
+    )>,
+    pending_dirty: Option<PendingDirtyAction>,
     show_about: bool,
     project_properties: Option<ProjectPropertiesDialogState>,
 }
@@ -1412,7 +1432,7 @@ impl FrameworkHost {
         self.project_ui.new_project.is_some()
             || self.project_ui.folder_dialog.is_some()
             || self.project_ui.pending_open.is_some()
-            || self.project_ui.confirm_close
+            || self.project_ui.pending_dirty.is_some()
             || self.project_ui.show_about
             || self.project_ui.project_properties.is_some()
             || self.project_ui.message.is_some()
@@ -1421,18 +1441,23 @@ impl FrameworkHost {
     fn handle_project_result(
         &mut self,
         result: project_controller::ProjectCommandResult,
-        open_context: Option<project::ProjectContext>,
+        open_context: Option<(project::ProjectContext, bool)>,
     ) {
         use project_controller::ProjectCommandResult;
         match result {
             ProjectCommandResult::Completed => self.project_ui.message = None,
             ProjectCommandResult::NeedsSaveLocation => self.project_save_as(),
             ProjectCommandResult::NeedsOpenDecision(result) => {
-                if let Some(context) = open_context {
-                    self.project_ui.pending_open = Some((context, result));
+                if let Some((context, confirmed_dirty)) = open_context {
+                    self.project_ui.pending_open = Some((context, result, confirmed_dirty));
                 }
             }
-            ProjectCommandResult::NeedsDirtyConfirmation => self.project_ui.confirm_close = true,
+            ProjectCommandResult::NeedsDirtyConfirmation => {
+                self.project_ui.pending_dirty = Some(match open_context {
+                    Some((context, _)) => PendingDirtyAction::Open(context.root().to_path_buf()),
+                    None => PendingDirtyAction::Close,
+                });
+            }
             ProjectCommandResult::Failed(error) => self.project_ui.message = Some(error),
         }
     }
@@ -1531,6 +1556,13 @@ impl FrameworkHost {
     }
 
     fn open_project_at(&mut self, root: std::path::PathBuf) {
+        self.open_project_at_confirmed(root, false);
+    }
+
+    /// Use the same Open path after the user approves discarding unsaved changes.
+    fn open_project_at_confirmed(&mut self, root: std::path::PathBuf, confirmed_dirty: bool) {
+        self.sync_unsaved_notifications();
+        self.project_ui.pending_open = None;
         let context = project::ProjectContext::new(root);
         let (Some(controller), Some(adapter)) = (
             self.project_controller.as_mut(),
@@ -1538,9 +1570,9 @@ impl FrameworkHost {
         ) else {
             return;
         };
-        let result = controller.open(context.clone(), adapter);
+        let result = controller.open(context.clone(), adapter, confirmed_dirty);
         let completed = matches!(result, project_controller::ProjectCommandResult::Completed);
-        self.handle_project_result(result, Some(context.clone()));
+        self.handle_project_result(result, Some((context.clone(), confirmed_dirty)));
         if completed {
             self.recent_projects.record(context.root().to_path_buf());
             self.save_recent_projects();
@@ -1745,6 +1777,7 @@ impl FrameworkHost {
 
     fn project_close(&mut self, confirmed: bool) {
         self.emit_project_event(project_event::ProjectEventKind::CloseRequested);
+        self.sync_unsaved_notifications();
         let Some(controller) = self.project_controller.as_mut() else {
             return;
         };
@@ -1844,13 +1877,13 @@ impl FrameworkHost {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
-        self.project_ui.exit_after_close = true;
         self.project_close(false);
-        if !self.project_ui.confirm_close
-            && self
-                .project_controller
-                .as_ref()
-                .is_none_or(|controller| !controller.is_open())
+        if self.project_ui.pending_dirty.is_some() {
+            self.project_ui.pending_dirty = Some(PendingDirtyAction::Exit);
+        } else if self
+            .project_controller
+            .as_ref()
+            .is_none_or(|controller| !controller.is_open())
         {
             self.application_events
                 .emit(application_event::ApplicationEvent::Closing);
@@ -2853,7 +2886,7 @@ impl FrameworkHost {
                 self.project_ui.new_project = None;
             }
         }
-        if self.project_ui.confirm_close {
+        if self.project_ui.pending_dirty.is_some() {
             egui::Window::new(localization::text("project.unsaved.title"))
                 .collapsible(false)
                 .resizable(false)
@@ -2864,18 +2897,28 @@ impl FrameworkHost {
                             .button(localization::text("project.unsaved.close"))
                             .clicked()
                         {
-                            self.project_ui.confirm_close = false;
-                            let exit = self.project_ui.exit_after_close;
-                            self.project_close(true);
-                            if exit {
-                                self.application_events
-                                    .emit(application_event::ApplicationEvent::Closing);
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                            match self.project_ui.pending_dirty.take() {
+                                Some(PendingDirtyAction::Open(root)) => {
+                                    self.open_project_at_confirmed(root, true);
+                                }
+                                Some(PendingDirtyAction::Close) => self.project_close(true),
+                                Some(PendingDirtyAction::Exit) => {
+                                    self.project_close(true);
+                                    if self
+                                        .project_controller
+                                        .as_ref()
+                                        .is_none_or(|c| !c.is_open())
+                                    {
+                                        self.application_events
+                                            .emit(application_event::ApplicationEvent::Closing);
+                                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                    }
+                                }
+                                None => {}
                             }
                         }
                         if ui.button(localization::text("common.cancel")).clicked() {
-                            self.project_ui.confirm_close = false;
-                            self.project_ui.exit_after_close = false;
+                            self.project_ui.pending_dirty = None;
                         }
                     });
                 });
@@ -2890,7 +2933,7 @@ impl FrameworkHost {
                         .project_ui
                         .pending_open
                         .as_ref()
-                        .is_some_and(|(_, result)| project_open::open_can_continue(result));
+                        .is_some_and(|(_, result, _)| project_open::open_can_continue(result));
                     ui.horizontal(|ui| {
                         if ui
                             .add_enabled(
@@ -2901,22 +2944,42 @@ impl FrameworkHost {
                             )
                             .clicked()
                             && self.project_controller.is_some()
-                            && let Some((context, result)) = self.project_ui.pending_open.take()
-                            && let Some(controller) = self.project_controller.as_mut()
+                            && let Some((context, result, confirmed_dirty)) =
+                                self.project_ui.pending_open.take()
                         {
-                            let outcome = controller.accept_open(context, result);
-                            let completed = matches!(
-                                outcome,
-                                project_controller::ProjectCommandResult::Completed
-                            );
-                            self.handle_project_result(outcome, None);
-                            if completed {
-                                self.restore_project_workspaces();
-                                self.emit_project_event(project_event::ProjectEventKind::Opened);
+                            self.sync_unsaved_notifications();
+                            if let (Some(controller), Some(adapter)) = (
+                                self.project_controller.as_mut(),
+                                self.project_adapter.as_deref_mut(),
+                            ) {
+                                let outcome = controller.accept_open(
+                                    context.clone(),
+                                    result,
+                                    adapter,
+                                    confirmed_dirty,
+                                );
+                                let completed = matches!(
+                                    outcome,
+                                    project_controller::ProjectCommandResult::Completed
+                                );
+                                self.handle_project_result(
+                                    outcome,
+                                    Some((context, confirmed_dirty)),
+                                );
+                                if completed {
+                                    self.record_current_project_in_history();
+                                    self.restore_project_workspaces();
+                                    self.emit_project_event(
+                                        project_event::ProjectEventKind::Opened,
+                                    );
+                                }
                             }
                         }
                         if ui.button(localization::text("common.cancel")).clicked() {
                             self.project_ui.pending_open = None;
+                            if let Some(controller) = self.project_controller.as_mut() {
+                                controller.discard_pending_open();
+                            }
                         }
                     });
                 });
