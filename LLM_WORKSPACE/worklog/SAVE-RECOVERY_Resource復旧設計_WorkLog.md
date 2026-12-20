@@ -324,6 +324,14 @@
 - Clippyは既存src/project_save_generation.rsのresource_metadata_is_unsafeに対するneedless_boolエラー（非Windows）の1件。cfg別の真偽式へ変更し、Windowsのreparse pointと全OSのsymlink判定を維持。規約の緩和・警告抑止・機能追加なし。Cargoのsoftbuffer未使用依存警告は別件であり変更しない。
 - 修正後CIは未確認。カバレッジ100%測定・UI実機検証は未実施。developへは未マージ。
 
+## Open確定APIの再検証・カバレッジ測定準備（2026-12-20）
+
+- PR #8、commit e619a32、Actions run 50449340387の5ジョブが合格。fmt／clippy成功。Windows・Ubuntu・macOSのbuild／sample build／全テスト各361件合格、失敗・ignoreなし。UT-SPEC-02-001/01〜16は各16件合格。
+- Application単体テスト仕様の100%条件は維持する。既存CIに測定がないため、一時作業ブランチにcoverage計測専用workflowを設ける。cargo-llvm-covのstable計測で全targets／全featuresのline・region・functionの集計と未実行行、JSONを取得する。初回は実測値把握のため閾値を設定せず、測定成功を100%合格とは扱わない。OS依存分岐・UI結合検証および不安定なbranch coverageの扱いは別途確認する。
+- 測定専用workflowは今回の検証用であり、developへの恒久導入は別判断。製品コード・テスト仕様・テストコードの変更なし。カバレッジ結果を確認し、変更範囲と既存の未網羅範囲を区別して必要なテストを検討する。
+- 参照: https://github.com/taiki-e/cargo-llvm-cov （オプション・CI導入例）
+- developへのマージは未実施。UI実機検証、カバレッジ100%確認は未完了。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

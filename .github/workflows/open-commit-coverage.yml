@@ -1,0 +1,36 @@
+name: Open commit coverage verification
+
+# Temporary measurement on the implementation PR; not a permanent CI policy.
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    if: github.head_ref == 'feature/open-commit-dirty' || github.ref == 'refs/heads/feature/open-commit-dirty'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libx11-dev libxkbcommon-dev libwayland-dev
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Measure coverage for all test targets
+        run: cargo llvm-cov --all-targets --all-features --no-report
+      - name: Show coverage and missing lines
+        run: cargo llvm-cov report --show-missing-lines
+      - name: Export coverage data
+        run: cargo llvm-cov report --json --output-path coverage.json
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-commit-coverage
+          path: coverage.json
+          if-no-files-found: error
