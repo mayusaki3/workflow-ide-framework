@@ -332,6 +332,14 @@
 - 参照: https://github.com/taiki-e/cargo-llvm-cov （オプション・CI導入例）
 - developへのマージは未実施。UI実機検証、カバレッジ100%確認は未完了。
 
+## Open確定APIのカバレッジ初回測定・不足テスト補完（2026-12-21）
+
+- PR #8、commit 7835b0a、計測run 50609041762は成功。全体line 51.10%（11659行中5701未実行）、function 52.51%、region 48.03%。branchは未計測。coverage JSON artifact 17359431202。通常CI run 50609041660も5ジョブ合格。
+- ファイル全体のline: project_adapter_erased.rs 97.48%、project_open.rs 91.78%、project_save_generation.rs 91.44%、project_controller.rs 85.69%、project_adapter.rs 75.38%、lib.rs 7.55%。既存GUIほかの未網羅は今回の改修と区別するが、100%合格条件を変更しない。
+- PR差分の追加行番号とCI Uncovered Linesを照合。今回の変更行と重なる未実行行はController 12行、lib.rs 66行、その他の変更対象srcファイル0行。これは未実行行リストとの積集合であり、変更行coverage率・分岐網羅率を意味しない。既存行にも未実行箇所が残る。
+- UT-SPEC-02-001/17〜20をテスト仕様に追記し、tests/project_open_commit.rsに対応する4件を追加：候補改変／確定権再利用拒否、通常metadata変更／消失、同一内容の別世代への切替、pointer消失／不正化。各ケースで旧Project・Dirty・Application状態保持、確定method未呼出を確認する。製品コード未変更。
+- 同時I/O変化でしか到達しない経路およびUI取消／確定操作は未検証。実製品の分岐をテストのためだけに増やさない。追加テストのCI・再計測結果を確認後、残存範囲と実機結合検証を整理する。100%未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

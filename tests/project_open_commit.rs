@@ -14,7 +14,9 @@ use workflow_ide_framework::{
     project_controller::{ProjectCommandResult, ProjectController},
     project_resource::{ProjectDataCompatibility, ProjectDataConsistency, ProjectDirtyState},
     project_save::ApplicationSaveResult,
-    project_save_generation::{begin_generation, generation_path, validate_and_commit_generation},
+    project_save_generation::{
+        begin_generation, committed_path, generation_path, validate_and_commit_generation,
+    },
     resource_journal::{ResourceOperationJournal, StoredExecutionRoute, StoredOperationKind},
 };
 
@@ -771,5 +773,134 @@ fn sr_ut_02_001_16_complete_rescue_without_root() {
                 Some("rescue-v1")
             );
         }
+    }
+}
+
+/// UT-SPEC-02-001/17: an altered candidate must not consume the old project.
+#[test]
+fn sr_ut_02_001_17_candidate_mismatch() {
+    for change_context in [false, true] {
+        let f = Fixture::new();
+        let (mut c, mut a, old) = old(&f);
+        let dirty = c.session.as_ref().unwrap().dirty;
+        let target = f.context("target");
+        legacy(&target, "target", None);
+        a.converted = true;
+        let ProjectCommandResult::NeedsOpenDecision(result) = c.open(target.clone(), &mut a, true)
+        else {
+            panic!("expected decision");
+        };
+        let mut altered = result.clone();
+        let requested = if change_context {
+            old.clone()
+        } else {
+            altered.project_file.project.name = "altered".into();
+            target.clone()
+        };
+        assert!(matches!(
+            c.accept_open(requested, altered, &mut a, true),
+            ProjectCommandResult::Failed(message) if message.contains("does not match inspection")
+        ));
+        assert!(matches!(
+            c.accept_open(target, result, &mut a, true),
+            ProjectCommandResult::Failed(message) if message.contains("requires controller inspection")
+        ));
+        assert!(a.opened.is_empty());
+        unchanged(&c, &a, &old, dirty);
+    }
+}
+
+/// UT-SPEC-02-001/18: legacy metadata changes or disappears during the decision.
+#[test]
+fn sr_ut_02_001_18_legacy_metadata_changed() {
+    for remove in [false, true] {
+        let f = Fixture::new();
+        let (mut c, mut a, old) = old(&f);
+        let dirty = c.session.as_ref().unwrap().dirty;
+        let target = f.context("target");
+        legacy(&target, "target", None);
+        a.converted = true;
+        let ProjectCommandResult::NeedsOpenDecision(result) = c.open(target.clone(), &mut a, true)
+        else {
+            panic!("expected decision");
+        };
+        if remove {
+            fs::remove_file(target.project_file_path()).unwrap();
+        } else {
+            fs::write(
+                target.project_file_path(),
+                metadata("modified", None).to_toml().unwrap(),
+            )
+            .unwrap();
+        }
+        assert!(matches!(
+            c.accept_open(target, result, &mut a, true),
+            ProjectCommandResult::Failed(message) if message.contains("metadata changed or became unreadable")
+        ));
+        assert!(a.opened.is_empty());
+        unchanged(&c, &a, &old, dirty);
+    }
+}
+
+/// UT-SPEC-02-001/19: a different committed generation must be rejected even
+/// if its metadata, Framework settings and Application bytes are identical.
+#[test]
+fn sr_ut_02_001_19_generation_identity_changed() {
+    let f = Fixture::new();
+    let (mut c, mut a, old) = old(&f);
+    let dirty = c.session.as_ref().unwrap().dirty;
+    let target = f.context("target");
+    let original = generation(&target, true);
+    let ProjectCommandResult::NeedsOpenDecision(result) = c.open(target.clone(), &mut a, true)
+    else {
+        panic!("expected decision");
+    };
+    let stage = begin_generation(&target, "replacement").unwrap();
+    fs::create_dir_all(stage.join("application")).unwrap();
+    for relative in ["project.toml", "framework_settings.toml", "application/data"] {
+        fs::copy(original.root().join(relative), stage.join(relative)).unwrap();
+    }
+    validate_and_commit_generation(&target, "replacement", APP_ID, "save-1", |_| Ok(())).unwrap();
+    assert!(matches!(
+        c.accept_open(target, result, &mut a, true),
+        ProjectCommandResult::Failed(message) if message.contains("generation changed since inspection")
+    ));
+    assert!(a.opened.is_empty());
+    unchanged(&c, &a, &old, dirty);
+}
+
+/// UT-SPEC-02-001/20: a missing or malformed commit pointer cannot authorize
+/// activation after an already inspected generation is awaiting acceptance.
+#[test]
+fn sr_ut_02_001_20_storage_format_changed() {
+    for remove in [false, true] {
+        let f = Fixture::new();
+        let (mut c, mut a, old) = old(&f);
+        let dirty = c.session.as_ref().unwrap().dirty;
+        let target = f.context("target");
+        generation(&target, true);
+        let ProjectCommandResult::NeedsOpenDecision(result) = c.open(target.clone(), &mut a, true)
+        else {
+            panic!("expected decision");
+        };
+        if remove {
+            fs::remove_file(committed_path(&target)).unwrap();
+        } else {
+            fs::write(committed_path(&target), "invalid = [").unwrap();
+        }
+        let outcome = c.accept_open(target, result, &mut a, true);
+        if remove {
+            assert!(matches!(
+                outcome,
+                ProjectCommandResult::Failed(message) if message.contains("storage format changed")
+            ));
+        } else {
+            assert!(matches!(
+                outcome,
+                ProjectCommandResult::Failed(message) if message.contains("InvalidCommit")
+            ));
+        }
+        assert!(a.opened.is_empty());
+        unchanged(&c, &a, &old, dirty);
     }
 }

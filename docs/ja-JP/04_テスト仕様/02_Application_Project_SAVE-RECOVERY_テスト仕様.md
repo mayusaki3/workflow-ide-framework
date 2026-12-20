@@ -34,7 +34,7 @@ Closeせずmetadata、Framework状態、Registry、Application状態、未保存
 
 `open_project_data()`は全検査・必要な承認・Framework候補構築成立後に1回だけ呼び出す。通常保存ではRootとdata_contextが同一、保存世代方式ではRootと検証済みgenerationのdata_contextを区別し、保存済みversion（設定あり／なし）を渡す。検査・候補構築・世代検証失敗、判断待ち、取消では呼び出さない。Adapter失敗時は旧metadata・session・Registry・Framework設定・Application編集・Dirty・保存済みデータを維持する。成功時はApplicationとFrameworkの両状態を切り替えてOpened通知可能となる。変換が必要な場合も承認範囲内のメモリ上の変換に限り、保存済みデータを変更しない。
 
-### テストコード対応（実装前）
+### テストコード対応
 
 Open確定契約のテストは `tests/project_open_commit.rs` に配置し、新必須Adapter methodおよびControllerのDirty承認引数を使用する。Cargoの自動検出対象として既存テストと共に実行する。
 
@@ -56,6 +56,10 @@ Open確定契約のテストは `tests/project_open_commit.rs` に配置し、�
 | 14 | 不整合候補のOpen可否（can_open true／false） |
 | 15 | Rootがディレクトリでない場合のOpen失敗・状態保持 |
 | 16 | Root消失・欠落なしのSave As救出成功／失敗と再Open |
+| 17 | 検査済み候補のRoot／結果改変を拒否し、失敗した確定権の再利用を拒否 |
+| 18 | 判断待ち中の通常保存metadata変更／消失による確定拒否 |
+| 19 | 同一内容でも別の確定世代に変更された場合の確定拒否 |
+| 20 | 判断待ち中の確定世代pointer消失／不正化による確定拒否 |
 
 上記はController・Adapter境界の先行テストである。15はディレクトリ種別異常の検証であり、OS権限によるアクセス不能通知の検証を代替しない。16は欠落がないSave AsのController境界に限定する。UIでの取消、Root異常通知、Watcher／Openedを含む実連携、欠落を伴うSave Asの同意および残存分岐の網羅確認は別途必要であり、本一覧のみで合格とはしない。
 
