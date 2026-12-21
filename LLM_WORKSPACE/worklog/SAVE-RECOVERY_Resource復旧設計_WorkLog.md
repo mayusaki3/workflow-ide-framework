@@ -368,6 +368,14 @@
 - raw集計は全体line 51.61%（11758行中5690未実行）、region 48.67%、function 52.80%、lib.rs line 10.46%（3011行中2696未実行）。前回からcrate内テストコードが計測対象に加わり分母も増えたため、raw全体・lib.rsの増加を製品コードのカバレッジ改善と同一視しない。Controllerの分母は不変。UI実機結合は未実施であり、テスト22をUI検証の代替としない。
 - 次工程：整形後のCI確認、IT-SPEC-001の実機検証環境・手順と競合再現の具体化。カバレッジ目的の製品機構追加は行わず、残存の既存コード網羅と今回の改修範囲を分けて評価する。100%条件は未達、develop未マージ。
 
+## Open整形再検証・既存Watcher停止テストの失敗調査（2026-12-22）
+
+- PR #8、commit 640dd31。通常CI run 50835531297全5ジョブ合格（fmt、clippy、Windows／Ubuntu／macOS各367テストPASS、UT-SPEC-02-001/01〜22各22件PASS）。
+- coverage run 50835531316の初回attemptはtests/project_directory_watcher.rs:84のpp_dir_005_dropped_watcher_stops_notificationsで失敗（dropped watcher still notified）。計測は中断し、今回commitの網羅率は未取得。失敗の再現性確認のため同runの失敗ジョブ再実行を要求済み。再実行が合格しても初回失敗の記録を消さない。
+- src/project_directory_watcher.rsとtests/project_directory_watcher.rsは現行developから同一内容。Watcherはnotify callbackから共有ProjectPanelRefreshHandleへ直接通知し、独自の停止境界を持たない。テストはdrop後に既存pendingを消費してから別ファイルを作成する。非同期callbackの遅延・競合が原因候補（未確定）。HostはOpened／Created／SavedAs／Closedで旧Watcherを破棄し、共有refresh handleを使用するため、Open再確定にも関係する。旧通知が新セッションの再描画要求となり得るが、旧データの混入はこのログからは確認されていない。
+- 対応案（未承認）：Watcher内部の有効／無効と通知操作を単一の同期境界に置き、Dropで無効化を確定させる。破棄後の遅延callbackを無視し、共有refresh handle全体のクリア、待機時間追加、世代管理の追加、Public API追加をしない。既存の停止契約を決定的な単体テストで先に検証し、既存OS通知テストも維持する。原因確定・実装は未実施。
+- 実機検証候補sample_applicationとsample_minimum_applicationを確認。統合サンプルは通常保存用Adapterを持つがApplication編集状態を確定時に読込まず、Application-owned Project Panel provider接続と世代検査対応もないため、IT-SPEC-001の全条件を単体で満たせない。既存サンプルで可能なFramework操作と状態保持Adapter／providerを用いた検証を分離する必要がある。今回は実機未実施、製品・テスト仕様・テストコード未変更。100%未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
