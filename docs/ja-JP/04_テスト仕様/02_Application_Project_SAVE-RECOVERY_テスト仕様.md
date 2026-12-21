@@ -72,7 +72,7 @@ Open確定契約のテストは `tests/project_open_commit.rs` に配置し、�
 - 保存形式検出と確定世代再取得の間だけで発生するpointer消失は、現行コードに同期点がないため通常の自動テストで決定的に再現できない。既存の20は判断待ち中の消失を対象とし、この経路の代替ではない。デバッガ等で当該位置を停止させ、隔離した検証Projectでpointerを消失させて失敗・旧状態保持を確認する。計測付き実行で未実行行が解消されたかは別に確認する。
 - UIによる承認・取消、イベント・Watcher・Workspace境界の実連携は既存のIT-SPEC-001/001-01〜06で確認する。実機結果だけで未計測の単体カバレッジを合格扱いしない。
 
-21は `tests/project_open_commit.rs`、22は `src/lib.rs` の `#[cfg(test)]` 内に配置した。22は同一Rootの実保存済みProjectで取消、再確定拒否、再検査後の正規Openを検証する。CIでの実行・カバレッジ再測定は未確認。カバレッジ100%条件は維持する。
+21は `tests/project_open_commit.rs`、22は `src/lib.rs` の `#[cfg(test)]` 内に配置した。22は同一Rootの実保存済みProjectで取消、再確定拒否、再検査後の正規Openを検証する。3 OSで21・22が合格したことをCI run 50828804628で確認済み。coverage run 50828804627も成功した。ただしカバレッジ100%条件は未達であり、維持する。
 
 ## SAVE-RECOVERY-UT-SPEC-02-002 復旧対象の判定
 <!-- hldocs:sec_id=sec_f8ef31fd51c296a4f223131b -->

@@ -426,10 +426,7 @@ mod registry_callback_tests {
             }
         }
 
-        let path = std::env::temp_dir().join(format!(
-            "wfide-open-cancel-{}",
-            std::process::id()
-        ));
+        let path = std::env::temp_dir().join(format!("wfide-open-cancel-{}", std::process::id()));
         fs::create_dir(&path).unwrap();
         let _cleanup = Cleanup(path.clone());
         let context = ProjectContext::new(path);

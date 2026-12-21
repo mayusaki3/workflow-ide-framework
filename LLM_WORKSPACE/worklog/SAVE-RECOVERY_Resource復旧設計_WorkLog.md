@@ -361,6 +361,13 @@
 - UT-SPEC-02-001/22をsrc/lib.rsのcfg(test)内へ追加。既存RegistryテストAdapterを実データの保存・読込と確定回数を保持するfixtureへ変更し、同一Rootの実保存データを使ってOpen判断待ち・取消・取消済み候補の確定拒否・再検査後の確定成功を検証する。既存Registryテストも同fixtureを使用。UI操作の検証はIT-SPEC-001/001-02に残る。
 - 製品コード、Public API、機能、合格条件は変更しない。テスト仕様の配置を同期。実行環境にcargo/rustfmtがないため、CIでのfmt／clippy／ビルド／全テストおよびcoverage再測定を待つ。未実行のため追加テスト合格とは扱わない。develop未マージ。
 
+## Open確定APIのテスト21・22検証と整形修正（2026-12-22）
+
+- PR #8、commit 6e850f5、通常CI run 50828804628：Windows・Ubuntu・macOSのbuild／全テスト各367件合格（失敗・ignoreなし）。UT-SPEC-02-001/01〜22は各22件合格。Clippy成功。fmtはsrc/lib.rsのテスト用path式1箇所のみ不合格。CI提示の整形差分を適用し再検証待ち。製品処理・テスト内容の変更なし。
+- coverage run 50828804627成功、artifact 17450152261。Controller line 87.86%（692行中84未実行）、region 87.05%、function 84.75%。前回の未実行194〜196（世代検査拒否）、225〜227（取消）が実行済みとなり、今回変更行と重なる残存は164〜166の3行（初回形式検出後のpointer消失）。branch未計測。
+- raw集計は全体line 51.61%（11758行中5690未実行）、region 48.67%、function 52.80%、lib.rs line 10.46%（3011行中2696未実行）。前回からcrate内テストコードが計測対象に加わり分母も増えたため、raw全体・lib.rsの増加を製品コードのカバレッジ改善と同一視しない。Controllerの分母は不変。UI実機結合は未実施であり、テスト22をUI検証の代替としない。
+- 次工程：整形後のCI確認、IT-SPEC-001の実機検証環境・手順と競合再現の具体化。カバレッジ目的の製品機構追加は行わず、残存の既存コード網羅と今回の改修範囲を分けて評価する。100%条件は未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
