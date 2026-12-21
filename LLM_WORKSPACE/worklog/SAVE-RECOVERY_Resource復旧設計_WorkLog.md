@@ -355,6 +355,12 @@
 - 既存の世代互換性・整合性拒否（194〜196）と候補取消（225〜227）について既存仕様内の決定的な単体テスト21・22を設計。前者は既存世代用Adapterの検査結果切替、後者はcrate内から実際の候補取消と再確定拒否を検証する。テストコードは未作成。UIの実際の取消や通知・Watcher切替はIT-SPEC-001/001-01〜06を再利用する。追加機能・専用復旧機構なし。
 - 次工程：21・22の番号付きテストコード作成、CIおよび計測。その後host結合検証と残存箇所の評価。既存コードを含む100%条件は未達、develop未マージ。HLDocS全体監査は未実施。
 
+## Open確定APIの追加テスト21・22実装（2026-12-21）
+
+- UT-SPEC-02-001/21をtests/project_open_commit.rsへ追加。実在する保存世代の検査結果を非互換・変換済み・不整合（can_open true／false）に個別設定し、確定処理未呼出、旧Project・3 owner Dirty・Registry・Application編集保持、旧／候補ファイルおよびpointer不変を確認する。
+- UT-SPEC-02-001/22をsrc/lib.rsのcfg(test)内へ追加。既存RegistryテストAdapterを実データの保存・読込と確定回数を保持するfixtureへ変更し、同一Rootの実保存データを使ってOpen判断待ち・取消・取消済み候補の確定拒否・再検査後の確定成功を検証する。既存Registryテストも同fixtureを使用。UI操作の検証はIT-SPEC-001/001-02に残る。
+- 製品コード、Public API、機能、合格条件は変更しない。テスト仕様の配置を同期。実行環境にcargo/rustfmtがないため、CIでのfmt／clippy／ビルド／全テストおよびcoverage再測定を待つ。未実行のため追加テスト合格とは扱わない。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

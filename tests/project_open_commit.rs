@@ -136,6 +136,7 @@ struct App {
     incompatible: bool,
     inconsistent: Option<bool>,
     rescue_enabled: bool,
+    generation_result: Option<(ProjectDataCompatibility, ProjectDataConsistency)>,
 }
 impl ApplicationProjectAdapter for App {
     type Error = String;
@@ -193,10 +194,10 @@ impl ApplicationProjectAdapter for App {
         if self.fail == Some("generation-inspect") {
             return Err("generation inspection failure".into());
         }
-        Ok(Some((
+        Ok(Some(self.generation_result.clone().unwrap_or((
             ProjectDataCompatibility::Compatible,
             ProjectDataConsistency::Consistent,
-        )))
+        ))))
     }
     fn open_project_data(
         &mut self,
@@ -906,5 +907,73 @@ fn sr_ut_02_001_20_storage_format_changed() {
         }
         assert!(a.opened.is_empty());
         unchanged(&c, &a, &old, dirty);
+    }
+}
+
+/// UT-SPEC-02-001/21: only compatible and consistent generations may be opened.
+#[test]
+fn sr_ut_02_001_21_generation_rejects_unclean_application() {
+    let cases = [
+        (
+            ProjectDataCompatibility::Incompatible {
+                reason: None,
+                handled: false,
+            },
+            ProjectDataConsistency::Consistent,
+        ),
+        (
+            ProjectDataCompatibility::Converted {
+                reason: None,
+                handled: false,
+            },
+            ProjectDataConsistency::Consistent,
+        ),
+        (
+            ProjectDataCompatibility::Compatible,
+            ProjectDataConsistency::Inconsistent {
+                reason: None,
+                can_open: true,
+                can_recover: false,
+                handled: false,
+            },
+        ),
+        (
+            ProjectDataCompatibility::Compatible,
+            ProjectDataConsistency::Inconsistent {
+                reason: None,
+                can_open: false,
+                can_recover: false,
+                handled: false,
+            },
+        ),
+    ];
+    for result in cases {
+        let f = Fixture::new();
+        let (mut c, mut a, old) = old(&f);
+        let dirty = c.session.as_ref().unwrap().dirty;
+        let target = f.context("target");
+        let committed = generation(&target, false);
+        let files = [
+            old.project_file_path(),
+            old.framework_settings_path(),
+            old.application_directory().join("data"),
+            target.project_file_path(),
+            target.framework_settings_path(),
+            target.application_directory().join("data"),
+            committed.root().join("project.toml"),
+            committed.root().join("framework_settings.toml"),
+            committed.root().join("application/data"),
+            committed_path(&target),
+        ];
+        let before = files.each_ref().map(|path| fs::read(path).unwrap());
+        a.generation_result = Some(result);
+        assert!(matches!(
+            c.open(target, &mut a, true),
+            ProjectCommandResult::Failed(message) if message.contains("generation application must be compatible and consistent")
+        ));
+        assert_eq!(a.calls, ["generation-inspect"]);
+        assert!(a.opened.is_empty());
+        unchanged(&c, &a, &old, dirty);
+        assert_eq!(files.each_ref().map(|path| fs::read(path).unwrap()), before);
     }
 }

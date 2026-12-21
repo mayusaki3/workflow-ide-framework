@@ -267,17 +267,27 @@ mod registry_callback_tests {
         project_save::ApplicationSaveResult,
     };
 
-    struct Adapter;
+    /// Stateful fixture shared by the crate-local Registry and Open tests.
+    #[derive(Default)]
+    struct Adapter {
+        active: String,
+        activations: usize,
+        needs_decision: bool,
+    }
+
     impl ApplicationProjectAdapter for Adapter {
         type Error = &'static str;
 
-        /// This fixture or sample has no editable Application payload to activate.
+        /// Load the saved payload only at the actual Open activation boundary.
         fn open_project_data(
             &mut self,
             _project_root: &ProjectContext,
-            _data_context: &ProjectContext,
+            data_context: &ProjectContext,
             _stored_data_version: Option<&str>,
         ) -> Result<(), Self::Error> {
+            let path = data_context.application_directory().join("data");
+            self.active = std::fs::read_to_string(path).map_err(|_| "read fixture payload")?;
+            self.activations += 1;
             Ok(())
         }
 
@@ -289,6 +299,12 @@ mod registry_callback_tests {
             _: &ProjectContext,
             _: Option<&str>,
         ) -> Result<ProjectDataCompatibility, Self::Error> {
+            if self.needs_decision {
+                return Ok(ProjectDataCompatibility::Converted {
+                    reason: None,
+                    handled: false,
+                });
+            }
             Ok(ProjectDataCompatibility::Compatible)
         }
         fn check_project_consistency(
@@ -299,9 +315,13 @@ mod registry_callback_tests {
         }
         fn save_project_data(
             &mut self,
-            _: &ProjectContext,
+            context: &ProjectContext,
             _: &str,
         ) -> Result<ApplicationSaveResult, Self::Error> {
+            std::fs::create_dir_all(context.application_directory())
+                .map_err(|_| "create fixture directory")?;
+            std::fs::write(context.application_directory().join("data"), &self.active)
+                .map_err(|_| "write fixture payload")?;
             Ok(ApplicationSaveResult {
                 data_version: Some("1".into()),
             })
@@ -348,7 +368,7 @@ mod registry_callback_tests {
         ));
         std::fs::create_dir_all(&path).unwrap();
         let context = ProjectContext::new(path.clone());
-        let mut adapter = Adapter;
+        let mut adapter = Adapter::default();
         assert_eq!(
             controller.new_project(
                 "Registry",
@@ -390,6 +410,114 @@ mod registry_callback_tests {
         ));
         assert_eq!(calls.borrow()[2], id);
         let _ = std::fs::remove_dir_all(path);
+    }
+
+    /// UT-SPEC-02-001/22: cancel a real inspected same-root Open, reject its
+    /// stale acceptance, then allow a freshly inspected Open.
+    #[test]
+    fn sr_ut_02_001_22_discard_pending_open() {
+        use std::{fs, path::PathBuf};
+
+        // Isolate the actual saved files and clean up even after a failed assertion.
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let path = std::env::temp_dir().join(format!(
+            "wfide-open-cancel-{}",
+            std::process::id()
+        ));
+        fs::create_dir(&path).unwrap();
+        let _cleanup = Cleanup(path.clone());
+        let context = ProjectContext::new(path);
+        let mut controller =
+            project_controller::ProjectController::new("org.test.open.cancel", "Cancel");
+        let mut adapter = Adapter {
+            active: "saved".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            controller.new_project(
+                "Cancel",
+                "en-US",
+                None,
+                NewProjectStoragePolicy::Required,
+                Some(context.clone()),
+                &mut adapter,
+            ),
+            ProjectCommandResult::Completed
+        );
+        let reference = ResourceReference::new(ResourceScope::Project, "robot.urdf").unwrap();
+        controller.register_resource(reference).unwrap();
+        assert_eq!(
+            controller.save(&mut adapter, "cancel-save", "2026-12-21T00:00:00Z"),
+            ProjectCommandResult::Completed
+        );
+        let files = [
+            context.project_file_path(),
+            context.framework_settings_path(),
+            context.application_directory().join("data"),
+        ];
+        let before = files.each_ref().map(|path| fs::read(path).unwrap());
+        adapter.active = "unsaved".into();
+        adapter.needs_decision = true;
+        let dirty = project_resource::ProjectDirtyState {
+            metadata: true,
+            framework: true,
+            application: true,
+        };
+        controller.session.as_mut().unwrap().dirty = dirty;
+        let metadata = controller.project_file.clone();
+        let settings = controller.framework_settings.clone();
+        let registry = controller.resource_registry.clone();
+
+        let ProjectCommandResult::NeedsOpenDecision(candidate) =
+            controller.open(context.clone(), &mut adapter, true)
+        else {
+            panic!("expected decision");
+        };
+        controller.discard_pending_open();
+        assert!(matches!(
+            controller.accept_open(context.clone(), candidate, &mut adapter, true),
+            ProjectCommandResult::Failed(message) if message.contains("requires controller inspection")
+        ));
+        let session = controller.session.as_ref().unwrap();
+        assert_eq!(session.context(), Some(&context));
+        assert_eq!(session.dirty, dirty);
+        assert_eq!(session.current_save_id.as_deref(), Some("cancel-save"));
+        assert_eq!(controller.project_file, metadata);
+        assert_eq!(controller.framework_settings, settings);
+        assert_eq!(controller.resource_registry, registry);
+        assert_eq!(adapter.active, "unsaved");
+        assert_eq!(adapter.activations, 0);
+        assert_eq!(files.each_ref().map(|path| fs::read(path).unwrap()), before);
+
+        let ProjectCommandResult::NeedsOpenDecision(fresh) =
+            controller.open(context.clone(), &mut adapter, true)
+        else {
+            panic!("expected a new decision");
+        };
+        assert_eq!(
+            controller.accept_open(context.clone(), fresh, &mut adapter, true),
+            ProjectCommandResult::Completed
+        );
+        let session = controller.session.as_ref().unwrap();
+        assert_eq!(session.context(), Some(&context));
+        assert_eq!(session.current_save_id.as_deref(), Some("cancel-save"));
+        assert_eq!(
+            session.dirty,
+            project_resource::ProjectDirtyState {
+                application: true,
+                ..Default::default()
+            }
+        );
+        assert_eq!(controller.resource_registry, registry);
+        assert_eq!(adapter.active, "saved");
+        assert_eq!(adapter.activations, 1);
+        assert_eq!(files.each_ref().map(|path| fs::read(path).unwrap()), before);
     }
 }
 
