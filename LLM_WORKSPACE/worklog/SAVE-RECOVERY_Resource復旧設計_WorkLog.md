@@ -376,6 +376,14 @@
 - 対応案（未承認）：Watcher内部の有効／無効と通知操作を単一の同期境界に置き、Dropで無効化を確定させる。破棄後の遅延callbackを無視し、共有refresh handle全体のクリア、待機時間追加、世代管理の追加、Public API追加をしない。既存の停止契約を決定的な単体テストで先に検証し、既存OS通知テストも維持する。原因確定・実装は未実施。
 - 実機検証候補sample_applicationとsample_minimum_applicationを確認。統合サンプルは通常保存用Adapterを持つがApplication編集状態を確定時に読込まず、Application-owned Project Panel provider接続と世代検査対応もないため、IT-SPEC-001の全条件を単体で満たせない。既存サンプルで可能なFramework操作と状態保持Adapter／providerを用いた検証を分離する必要がある。今回は実機未実施、製品・テスト仕様・テストコード未変更。100%未達、develop未マージ。
 
+## Watcher停止境界のA案確定・テスト設計（2026-12-22）
+
+- 利用者承認A案。coverage run 50835531316の再実行（job 156902243828）も既存pp_dir_005_dropped_watcher_stops_notificationsで失敗。後続のWorkLogのみのcommit 34e9f7dのrun 50838155313は成功し、Controller line 87.86%、Watcher line 86.21%（58行中8未実行）、raw全体line 51.60%（11755行中5690未実行）。通常CI run 50838155342成功。間欠的な停止通知問題は再現済み、非同期callback遅延が原因候補であり厳密な発生順は未観測。
+- 要件：破棄完了後に旧Watcherから共有RefreshHandleへ新規の更新要求を発行しない。停止前に確定した要求や他の通知元の要求をクリアしない。新Watcherは独立して動作する。ProjectのOpen／Close／Save As契約、Root状態、Registry、公開APIは変更しない。
+- 設計：Watcher固有の非公開通知受付を所有するガードとコールバックが保持する共有状態（Arc<Mutex<Option<ProjectPanelRefreshHandle>>>を想定）を使用する。通知はlock中のSome判定と既存atomic通知発行を一体にし、ガードの破棄で同じlock下のOptionをNoneにする。通知受付ガードはOS Watcherより先に破棄し、開始途中の失敗経路でも無効になる構成とする。OS通知停止待ちのsleep／polling／retry・世代ID・Public APIは追加しない。短い排他区間で停止と通知を直列化する。既存の共有pendingを消費・消去しない。
+- Project / Resource / Layout / Notification仕様 §12に停止境界を反映し、ProjectPanel Hybrid実装前テスト仕様へPP-DIR-005-STOP-01〜03（稼働／停止、同期順序、旧新Watcher分離）を追加。既存OSテスト6件は維持。次工程で番号付き決定的テストを先行作成し、それから製品処理を変更する。
+- 本工程は設計・仕様・テスト設計のみ。テストコード・製品コード未変更、追加テスト未実行。100%条件は未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

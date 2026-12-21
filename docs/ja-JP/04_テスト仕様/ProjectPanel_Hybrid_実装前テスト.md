@@ -22,6 +22,18 @@
 | PP-HYB-016 | 論理リソース削除 | ファイル本体を暗黙削除しない |
 | PP-HYB-017 | 既存ProjectPanelModel利用 | 既存のTreeModel変換結果を維持 |
 
+## Watcher停止境界の補完テスト
+
+既存のPP-DIR-005（`tests/project_directory_watcher.rs`）とPP-HYB-012の停止・切替契約を補完する。非公開な通知受付状態をcrate内の単体テストから直接検証し、OSの通知到着時刻に依存しない。追加テストはいずれも未実装。
+
+| ID | 操作 | 期待結果 |
+|---|---|---|
+| PP-DIR-005-STOP-01 | 稼働中に通知を発行し、消費後にWatcher固有の通知受付を破棄。残ったコールバック経路から再度通知する。 | 稼働中のみpendingになる。破棄完了後はpendingにならない。 |
+| PP-DIR-005-STOP-02 | 別threadでコールバックを同期点まで到達させ、停止完了を通知してからコールバックを実行する。反対順序も個別に評価する。 | 停止後の通知は拒否。停止前に確定した通知は保持。sleepやOSイベントの到着順に依存しない。 |
+| PP-DIR-005-STOP-03 | 旧・新Watcherが同じRefreshHandleを共有する状態で新Watcherの通知を発行し、旧Watcherを破棄。消費後に旧・新から個別に通知する。 | 新Watcherの既存要求を消去せず、旧Watcherの遅延通知のみ抑止する。新Watcherは引き続き通知可能。 |
+
+既存OS結合テスト6件（特に`pp_dir_005_dropped_watcher_stops_notifications`）は削除・緩和しない。Windows／Linux／macOSの通常CIとカバレッジ測定を行い、実際のhost連携はSAVE-RECOVERY-IT-SPEC-001で別途検証する。
+
 ## 検証レベル
 
 - モデル単体: PP-HYB-001〜005, 007, 009〜011, 015, 017
