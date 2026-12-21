@@ -857,7 +857,11 @@ fn sr_ut_02_001_19_generation_identity_changed() {
     };
     let stage = begin_generation(&target, "replacement").unwrap();
     fs::create_dir_all(stage.join("application")).unwrap();
-    for relative in ["project.toml", "framework_settings.toml", "application/data"] {
+    for relative in [
+        "project.toml",
+        "framework_settings.toml",
+        "application/data",
+    ] {
         fs::copy(original.root().join(relative), stage.join(relative)).unwrap();
     }
     validate_and_commit_generation(&target, "replacement", APP_ID, "save-1", |_| Ok(())).unwrap();
