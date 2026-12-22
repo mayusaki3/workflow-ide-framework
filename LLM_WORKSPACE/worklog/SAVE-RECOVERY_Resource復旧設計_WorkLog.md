@@ -399,6 +399,13 @@
 - 先行テスト3件を親moduleのcfg(test)で有効化。既存OSテスト6件、先行テストの内容は未変更。ProjectPanel Hybridテスト仕様の配置・状態を同期。
 - 現行実行環境にcargo／rustc／rustfmtなし。静的照合のみ実施。PR CIのfmt／clippy／3 OSビルド・テスト、およびcoverage再測定待ち。Watcher停止契約・追加テスト合格・100%条件は未確認。develop未マージ。
 
+## Watcher停止境界のCI検証・整形修正（2026-12-23）
+
+- PR #8、commit 69361f3。通常CI run 51094363064でWindows／Ubuntu／macOSのbuild／全テスト各370件合格、失敗・ignoreなし。PP-DIR-005-STOP-01〜03およびtests/project_directory_watcher.rsの既存OSテスト6件が全OSでPASS。前回間欠失敗したdrop後通知停止テストも3 OSおよびcoverage実行でPASS。Clippy成功。fmtはWatcherNotificationGate::dropの1箇所のみ不合格で、CI提示差分を適用した。整形後CI未確認。
+- coverage run 51094362865成功、artifact 17562211945。Watcher line 91.25%（80行中7未実行）、region 85.90%、function 100%。未実行行一覧は71、80、84、92、109、116（計測対象commitの行番号）。新設した通知受付／callback／Dropは未実行行なし。残存は既存のpath不正、root外等、OSエラー診断、監視なし、canonicalize失敗などの経路。ファイル行100%・region100%・branchは未達または未計測。
+- Controller line 87.86%（692行中84未実行）、raw全体line 51.69%（11777行中5689未実行）、region 48.77%、function 52.96%。テストコードを含むraw集計。前回のWatcher間欠失敗は今回観測されないが有限回の合格で全タイミングの無故障を保証しない。整形修正後の再検証を行う。
+- テスト仕様に結果を反映。今回の変更は整形のみ、製品動作およびテスト内容は不変。次工程はCI再確認とIT-SPEC-001の実機検証環境の準備。既存未網羅は今回改修と区別して整理する。100%未達、実機未実施、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

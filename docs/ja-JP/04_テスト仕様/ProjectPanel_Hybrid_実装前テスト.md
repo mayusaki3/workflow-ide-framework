@@ -24,7 +24,7 @@
 
 ## Watcher停止境界の補完テスト
 
-既存のPP-DIR-005（`tests/project_directory_watcher.rs`）とPP-HYB-012の停止・切替契約を補完する。非公開な通知受付状態をcrate内の単体テストから直接検証し、OSの通知到着時刻に依存しない。追加テスト3件を `src/project_directory_watcher/tests.rs` に配置し、非公開通知受付の実装と同時に親moduleの `#[cfg(test)] mod tests;` で有効化した。CI結果およびカバレッジは未確認。
+既存のPP-DIR-005（`tests/project_directory_watcher.rs`）とPP-HYB-012の停止・切替契約を補完する。非公開な通知受付状態をcrate内の単体テストから直接検証し、OSの通知到着時刻に依存しない。追加テスト3件を `src/project_directory_watcher/tests.rs` に配置し、非公開通知受付の実装と同時に親moduleの `#[cfg(test)] mod tests;` で有効化した。CI run 51094363064で3 OSとも追加3件と既存OSテスト6件の合格を確認した。coverage run 51094362865も成功（Watcher line 91.25%、関数100%、region 85.90%）。行100%・branch・実機結合は未確認。
 
 | ID | 操作 | 期待結果 |
 |---|---|---|

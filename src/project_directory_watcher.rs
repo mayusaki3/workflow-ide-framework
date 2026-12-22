@@ -36,7 +36,10 @@ impl WatcherNotificationGate {
 impl Drop for WatcherNotificationGate {
     /// Disable future notifications without consuming shared pending requests.
     fn drop(&mut self) {
-        let mut refresh = self.refresh.lock().expect("watcher notification gate poisoned");
+        let mut refresh = self
+            .refresh
+            .lock()
+            .expect("watcher notification gate poisoned");
         *refresh = None;
     }
 }
