@@ -384,6 +384,14 @@
 - Project / Resource / Layout / Notification仕様 §12に停止境界を反映し、ProjectPanel Hybrid実装前テスト仕様へPP-DIR-005-STOP-01〜03（稼働／停止、同期順序、旧新Watcher分離）を追加。既存OSテスト6件は維持。次工程で番号付き決定的テストを先行作成し、それから製品処理を変更する。
 - 本工程は設計・仕様・テスト設計のみ。テストコード・製品コード未変更、追加テスト未実行。100%条件は未達、develop未マージ。
 
+## Watcher停止テストの先行作成（2026-12-22）
+
+- 確定済み仕様§12およびPP-DIR-005-STOP-01〜03、現行Watcher／ProjectPanelRefreshHandle／既存OSテスト6件を照合。
+- src/project_directory_watcher/tests.rsへ番号付きcrate内先行単体テスト3件を追加。1は稼働時の通知と破棄後の遅延callback拒否、2はmpsc同期で通知前後の停止順序を決定的に再現、3は同一RefreshHandleを共有する旧・新Watcherの独立性と既存pending保持を確認。OSイベントを偽装したテストではなく、製品の非公開通知発行経路を直接呼ぶ設計。sleep・時間依存なし。
+- 非公開の仮のインターフェースはWatcherNotificationGate::new(refresh)とcallback()（別threadで保持・実行可能な通知関数）。callbackは所有者のdrop後も保持可能だが通知不可とする。実際のOS Watcherも同じcallbackを使用する。Public API追加なし。
+- 親moduleの登録は製品処理実装時に行う。未実装の型を参照する先行テストを既存Cargoの自動検出対象へ混入させない。ProjectPanel Hybridテスト仕様に配置と未実行状態を記録。既存OSテスト・製品コード未変更、テストのコンパイル・実行・coverageは未確認。
+- 次工程：確定済みのWatcher内部通知受付を実装し、先行テストを有効化、3 OS CIおよびcoverageを再計測する。100%条件未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
