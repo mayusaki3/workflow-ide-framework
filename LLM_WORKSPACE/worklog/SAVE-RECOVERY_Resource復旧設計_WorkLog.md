@@ -392,6 +392,13 @@
 - 親moduleの登録は製品処理実装時に行う。未実装の型を参照する先行テストを既存Cargoの自動検出対象へ混入させない。ProjectPanel Hybridテスト仕様に配置と未実行状態を記録。既存OSテスト・製品コード未変更、テストのコンパイル・実行・coverageは未確認。
 - 次工程：確定済みのWatcher内部通知受付を実装し、先行テストを有効化、3 OS CIおよびcoverageを再計測する。100%条件未達、develop未マージ。
 
+## Watcher停止境界の実装・先行テスト有効化（2026-12-23）
+
+- 確定した§12の停止契約、PP-DIR-005-STOP-01〜03、および現行Watcher／RefreshHandleを再取得照合。src/project_directory_watcher.rsに非公開WatcherNotificationGateを実装。Arc<Mutex<Option<ProjectPanelRefreshHandle>>>を用い、callbackがlock内で有効性判定・更新要求発行を実行し、所有者Dropが同じlock内でNoneへ変更する。callbackは所有者から独立して保持可能。共有pendingを消去しない。
+- OS Watcherの成功通知を同じcallbackへ接続。通知受付をOS Watcherより先に破棄するstruct field順とし、watch登録は構築済みインスタンスに対して行うため登録失敗時にも停止境界を通過する。OSエラーの既存診断ログは維持。OS待ちsleep／polling／retry、世代ID、Public APIは追加しない。既存Root判定・Open／Close／Save As処理・Registry・通知集約は未変更。
+- 先行テスト3件を親moduleのcfg(test)で有効化。既存OSテスト6件、先行テストの内容は未変更。ProjectPanel Hybridテスト仕様の配置・状態を同期。
+- 現行実行環境にcargo／rustc／rustfmtなし。静的照合のみ実施。PR CIのfmt／clippy／3 OSビルド・テスト、およびcoverage再測定待ち。Watcher停止契約・追加テスト合格・100%条件は未確認。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

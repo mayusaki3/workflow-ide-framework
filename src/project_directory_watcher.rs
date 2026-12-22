@@ -2,9 +2,49 @@
 //! Events are coalesced by ProjectPanelRefreshHandle.
 use crate::project_panel_api::ProjectPanelRefreshHandle;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
+
+/// Owns the notification lifetime of one watcher, independently of the OS callback.
+struct WatcherNotificationGate {
+    refresh: Arc<Mutex<Option<ProjectPanelRefreshHandle>>>,
+}
+
+impl WatcherNotificationGate {
+    /// Enable notifications to the supplied shared refresh handle.
+    fn new(refresh: ProjectPanelRefreshHandle) -> Self {
+        Self {
+            refresh: Arc::new(Mutex::new(Some(refresh))),
+        }
+    }
+
+    /// Return a callback that may outlive the owner and run on another thread.
+    /// Checking the lifetime and publishing a refresh must share the same lock.
+    fn callback(&self) -> impl Fn() + Send + 'static + use<> {
+        let refresh = Arc::clone(&self.refresh);
+        move || {
+            let refresh = refresh.lock().expect("watcher notification gate poisoned");
+            if let Some(handle) = refresh.as_ref() {
+                handle.invalidate_application_project_panel();
+            }
+        }
+    }
+}
+
+impl Drop for WatcherNotificationGate {
+    /// Disable future notifications without consuming shared pending requests.
+    fn drop(&mut self) {
+        let mut refresh = self.refresh.lock().expect("watcher notification gate poisoned");
+        *refresh = None;
+    }
+}
 
 pub struct ProjectDirectoryWatcher {
+    // Fields are dropped in declaration order: disable the callback before
+    // releasing the OS watcher, including when watch registration fails.
+    _notification_gate: WatcherNotificationGate,
     _watcher: RecommendedWatcher,
     paths: Vec<PathBuf>,
     root: PathBuf,
@@ -43,27 +83,31 @@ impl ProjectDirectoryWatcher {
                 paths.push(canonical);
             }
         }
-        let mut watcher =
+        let notification_gate = WatcherNotificationGate::new(refresh);
+        let publish = notification_gate.callback();
+        let watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| match event {
-                Ok(_) => refresh.invalidate_application_project_panel(),
+                Ok(_) => publish(),
                 Err(error) => {
                     tracing::warn!(target: "wfide::project_panel", ?error, "directory watch error");
                 }
             })?;
-        // Watching the root also survives removal and recreation of mount directories.
-        // Individual directory watches are lost when the watched directory is deleted.
-        if !requested_paths.is_empty() {
-            watcher.watch(&canonical_root, RecursiveMode::Recursive)?;
-        }
-        if !requested_paths.is_empty() {
-            paths = vec![canonical_root.clone()];
-        }
-        Ok(Self {
+        let mut directory_watcher = Self {
+            _notification_gate: notification_gate,
             _watcher: watcher,
             paths,
             root: canonical_root,
             requested_paths,
-        })
+        };
+        // Watching the root also survives removal and recreation of mount directories.
+        // Individual directory watches are lost when the watched directory is deleted.
+        if !directory_watcher.requested_paths.is_empty() {
+            directory_watcher
+                ._watcher
+                .watch(&directory_watcher.root, RecursiveMode::Recursive)?;
+            directory_watcher.paths = vec![directory_watcher.root.clone()];
+        }
+        Ok(directory_watcher)
     }
 
     /// Keep an existing watcher when the project and requested mounts are unchanged.
@@ -81,3 +125,6 @@ impl ProjectDirectoryWatcher {
         &self.paths
     }
 }
+
+#[cfg(test)]
+mod tests;
