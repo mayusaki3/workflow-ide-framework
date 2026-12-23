@@ -44,6 +44,18 @@ Root異常を通常変更と区別し、Projectと編集状態を保持する。
 | 001-05 | 開き直し成立後、新しいWatcherの対象Resourceに変更を発生させる。別Root切替の試行では旧Rootにも変更を加える。 | 新セッションの通知と表示更新が成立。旧Watcherの通知・旧検証結果が新セッションの結果として反映されない。 |
 | 001-06 | Dirty状態でClose／Application終了を要求し、取消と破棄承認を個別に操作する。 | 取消時に旧状態を維持しClosed／Closingなし。承認後に既存Close／終了契約が成立する。Open用確定APIを呼び出さない。 |
 
+### Windows実機検証（既存サンプルでの先行確認）
+
+IT-SPEC-001/001-02・001-04のうち、Root正常時の同一Root Openに対するFramework metadataの利用者操作と通常保存ファイルの不変性を先行確認する。既存の `cargo run --example sample_minimum_application` を使用する。実機専用の製品機能・公開APIは追加しない。実行対象commitを記録し、既存作業ツリーとは別の検証用worktreeを使用する。Windowsの検証データ・記録は共通バックアップルート配下の `workflow-ide-framework/SR-UI-01` に置き、Windows Tempは使用しない。
+
+| 検証番号 | 操作 | 期待結果 |
+|---|---|---|
+| SR-UI-01-01 | 新規Project-Aを作成し、説明を `saved-01` として保存。通常保存の `project.toml` と `framework/framework_settings.toml` のSHA-256を記録する。プロパティで説明を `dirty-01` に変更してOK。保存しない。 | 保存済み状態でタイトル末尾の `*` なし、編集後は `*` あり。 |
+| SR-UI-01-02 | ファイルメニューの「プロジェクトを開く」で現在のRootを選び、未保存の変更の確認でキャンセルする。プロパティを表示し、変更せず閉じる。 | 現在のProject・説明 `dirty-01` ・タイトル末尾の `*` を維持。保存ファイルSHA-256不変。 |
+| SR-UI-01-03 | 同一RootのOpenを再要求し、「保存せずに続行」を選ぶ。プロパティを表示し、変更せず閉じる。 | 説明が `saved-01` に戻る。タイトル末尾の `*` が消える。保存ファイルSHA-256不変。 |
+
+この先行確認は既存サンプルのmetadata Dirtyのみを用いるため、Root消失・アクセス不能、Application編集、Framework設定編集、Registry・Watcher・Opened／確定回数、判断待ち、保存世代の検証を含まない。SR-UI-01全件合格でも001-02・001-04全体の合格とはしない。未実施の条件は既存の実機結合テスト手順に残す。
+
 既存部品テストの再利用：`tests/project_directory_watcher.rs`（通知、drop後通知停止、監視対象識別）、`tests/project_panel_hybrid.rs` の `pp_hyb_012_project_lifecycle_drops_stale_notifications`、`tests/registry_lifecycle_integration.rs` の REG-LIFE-001／007、`tests/resource_state.rs` のRoot状態分離。これらは部品境界の回帰確認であり、上記host結合手順の代替ではない。
 
 ## SAVE-RECOVERY-IT-SPEC-002 Save Asによる復旧

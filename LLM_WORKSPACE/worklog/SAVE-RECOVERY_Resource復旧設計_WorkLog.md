@@ -406,6 +406,13 @@
 - Controller line 87.86%（692行中84未実行）、raw全体line 51.69%（11777行中5689未実行）、region 48.77%、function 52.96%。テストコードを含むraw集計。前回のWatcher間欠失敗は今回観測されないが有限回の合格で全タイミングの無故障を保証しない。整形修正後の再検証を行う。
 - テスト仕様に結果を反映。今回の変更は整形のみ、製品動作およびテスト内容は不変。次工程はCI再確認とIT-SPEC-001の実機検証環境の準備。既存未網羅は今回改修と区別して整理する。100%未達、実機未実施、develop未マージ。
 
+## Watcher整形後CI・Windows実機先行検証準備（2026-12-23）
+
+- PR #8、commit ab0ee343d41a41af95e64e9dfc769862eaf7ab2d。通常CI run 51195376630全5ジョブ成功（fmt、clippy、Windows／Ubuntu／macOS各370件PASS、失敗なし）。coverage run 51195376500成功、370件PASS。PP-DIR-005-STOP-01〜03および既存drop後停止テストは全OSとcoverageで合格。
+- Controller line 87.86%（692行中84未実行）、Watcher line 91.57%（83行中7未実行）、region 85.90%、function 100%。Watcherのline変化は整形による分母増加であり、新たな経路の実行ではない。raw全体line 51.71%（11780行中5689未実行）、region 48.77%、function 52.96%。branch未計測。単体テスト100%条件未達。
+- IT-SPEC-001にWindows実機先行確認SR-UI-01-01〜03を記録。現行sample_minimum_application、metadata更新、タイトル、同一RootのOpenおよびDirty確認のUI実装と日本語リソースを照合済み。この既存サンプルはApplication payload、独自provider、保存世代を持たないため、通常保存のmetadata Dirty・キャンセル・承認して開き直し・保存ファイルSHA-256不変を先行検証し、他の成立条件は未実施として分ける。
+- 本工程はCI結果記録・実機手順具体化のみ。製品・単体テストコードは変更しない。Windows実機での操作・SHA比較は未実施。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
