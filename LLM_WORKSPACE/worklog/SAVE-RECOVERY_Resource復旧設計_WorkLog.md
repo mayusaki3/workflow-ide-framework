@@ -421,6 +421,14 @@
 - UI改善指摘：メニュー項目のセンタリングが見づらいとの利用者報告。項目名の左揃え・ショートカット欄の右揃えを改善候補として記録する。表示修正の詳細は未確定、今回のOpen検証と分離し、検証対象の製品コードは変更しない。
 - 100%単体テスト条件およびIT-SPEC-001全体の合格は未達。develop未マージ。
 
+## Windows実機先行検証・開き直し確認完了（2026-12-26）
+
+- 対象commit ab0ee343d41a41af95e64e9dfc769862eaf7ab2d、Windows、sample_minimum_application、Project-A。SR-UI-01-01は前項でPASS。
+- SR-UI-01-02 PASS：同一RootのOpenに対するDirty確認をキャンセル。説明dirty-01とタイトル末尾の*を保持（利用者確認）。project.toml、framework/framework_settings.tomlのSHA-256は両方とも基準値との比較PASS（利用者提供PowerShell出力）。
+- SR-UI-01-03 PASS：同一RootのOpenで「保存せずに続行」を選択。説明saved-01へ復帰、タイトル末尾の*消失（利用者確認）。同じ2ファイルのSHA-256は両方とも基準値との比較PASS。SR-UI-01全3件PASS。
+- 合格範囲は通常保存・Root正常時のmetadata Dirty、キャンセル、成功Openおよび上記2ファイルの不変性。IT-SPEC-001/001-02・001-04全体のPASSではない。Root異常、ApplicationやFramework設定の編集、Registry／Watcher／Event列、確定失敗、判断待ち、保存世代等の実機条件は未確認。残りは既存テスト仕様に従う。
+- メニュー項目の揃えは別のUI改善候補として保留。製品コード・テスト仕様の変更なし。カバレッジ100%条件は未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
