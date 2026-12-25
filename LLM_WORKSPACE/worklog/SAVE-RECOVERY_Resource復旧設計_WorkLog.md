@@ -413,6 +413,14 @@
 - IT-SPEC-001にWindows実機先行確認SR-UI-01-01〜03を記録。現行sample_minimum_application、metadata更新、タイトル、同一RootのOpenおよびDirty確認のUI実装と日本語リソースを照合済み。この既存サンプルはApplication payload、独自provider、保存世代を持たないため、通常保存のmetadata Dirty・キャンセル・承認して開き直し・保存ファイルSHA-256不変を先行検証し、他の成立条件は未実施として分ける。
 - 本工程はCI結果記録・実機手順具体化のみ。製品・単体テストコードは変更しない。Windows実機での操作・SHA比較は未実施。develop未マージ。
 
+## Windows実機先行検証・Dirty状態確認（2026-12-26）
+
+- SR-UI-01-ENV-01：利用者のWindows環境で検証用worktreeのHEADがab0ee343d41a41af95e64e9dfc769862eaf7ab2dと一致。既存develop作業ツリーとは分離。
+- SR-UI-01-ENV-02：sample_minimum_applicationのビルド・起動・日本語描画を利用者提供ログとスクリーンショットで確認。Vulkanのlayer manifest registry lookup警告あり、起動は成功。
+- SR-UI-01-01：Project-Aの保存後、利用者提供SHA-256はproject.toml=644C7C896F89C7F4D4B4FA5508BA0BA7BC3A82BA1713E32FC7B0C50B28EE54F4、framework/framework_settings.toml=C7715C5A16BB2CCC3340BED8A48F7F398113637548472B86A0A594EEE331AC39。説明saved-01からdirty-01への変更・Dirty表示等の確認結果は利用者報告OK。SR-UI-01-01 PASS。SR-UI-01-02・03の実機Open・SHA比較は未実施。
+- UI改善指摘：メニュー項目のセンタリングが見づらいとの利用者報告。項目名の左揃え・ショートカット欄の右揃えを改善候補として記録する。表示修正の詳細は未確定、今回のOpen検証と分離し、検証対象の製品コードは変更しない。
+- 100%単体テスト条件およびIT-SPEC-001全体の合格は未達。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
