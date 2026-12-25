@@ -429,6 +429,15 @@
 - 合格範囲は通常保存・Root正常時のmetadata Dirty、キャンセル、成功Openおよび上記2ファイルの不変性。IT-SPEC-001/001-02・001-04全体のPASSではない。Root異常、ApplicationやFramework設定の編集、Registry／Watcher／Event列、確定失敗、判断待ち、保存世代等の実機条件は未確認。残りは既存テスト仕様に従う。
 - メニュー項目の揃えは別のUI改善候補として保留。製品コード・テスト仕様の変更なし。カバレッジ100%条件は未達、develop未マージ。
 
+## Windows実機先行検証・Root消失／復帰（2026-12-26）
+
+- 対象はSR-UI-01と同じcommit ab0ee343d41a41af95e64e9dfc769862eaf7ab2d、Windows、sample_minimum_application、Project-A。既存バックアップ配下でRootを削除せず名前変更・復元し、SR-UI-01の保存時基準値を継続使用。
+- SR-UI-02-01 PASS：metadata説明dirty-02、未保存状態でProject-AをProject-A.root-offlineに変更。PowerShellでRootExists=False、OfflineExists=True。利用者は開いたProject・編集内容・Dirty保持の確認項目OKと報告。
+- SR-UI-02-02：名前をProject-Aに復元。PowerShellでRootExists=True、OfflineExists=Falseを確認。復帰後のdirty-02と*保持は次工程の前提として提示（画面の個別出力なし）。
+- SR-UI-02-03 PASS：同一Rootを開き直し、「保存せずに続行」で説明saved-01、Dirtyなしへ復帰。利用者確認項目OK、project.tomlとframework_settings.tomlのSHA-256比較はいずれもPASS。
+- 確認範囲はRootの物理的消失・復帰を挟むmetadata保持および復帰後の通常Open。最小サンプルはProject Panel Providerを登録しないためHostのWatcher起動条件を満たさず、Root異常通知、Watcher・Registry・Event列、Application状態、アクセス不能、確定失敗、保存世代等は未確認。IT-SPEC-001全体の合格ではない。以降は既存APIを利用する状態保持・監視対応の検証Applicationが必要。製品APIや専用復旧機能を追加しない。
+- 製品コード・単体テストコード未変更。単体テスト100%条件未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
