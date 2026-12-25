@@ -438,6 +438,16 @@
 - 確認範囲はRootの物理的消失・復帰を挟むmetadata保持および復帰後の通常Open。最小サンプルはProject Panel Providerを登録しないためHostのWatcher起動条件を満たさず、Root異常通知、Watcher・Registry・Event列、Application状態、アクセス不能、確定失敗、保存世代等は未確認。IT-SPEC-001全体の合格ではない。以降は既存APIを利用する状態保持・監視対応の検証Applicationが必要。製品APIや専用復旧機能を追加しない。
 - 製品コード・単体テストコード未変更。単体テスト100%条件未達、develop未マージ。
 
+## 状態保持・監視対応の実機検証Application設計案
+
+- 目的：IT-SPEC-001の残存実機条件を、Kairi hostを実際に起動して観測する。既存の最小サンプルを改造せず、既存APIのみを使う検証専用example（仮名 `verify_save_recovery`）を1つ用意する。製品コード、公開API、自動復旧、独自Watcher、独自更新タイマーは追加しない。
+- Applicationデータは1個の文字列（保存値saved／未保存値dirty）と通常保存の単一ファイルを用いる。Adapterと検証コマンド・event callbackの状態を共有し、既存ApplicationProjectAdapterのinspect/checkは非破壊、open_project_dataは読込・検証成功後にのみ状態を置換。意図的な確定失敗は状態置換前に返す。編集操作は既存UnsavedNotification::mark_unsavedを使用し、Framework metadataのDirtyとは分けて観測する。
+- Project Panel Providerは固定のDirectoryノード1個（例：resources）を返し、既存application_project_panel経由でHost自身のWatcherを稼働させる。登録Resourceについては既存RegistryAccessのregister/find_by_reference/find_by_idを用い、ID・参照の記録は読取と明示操作に限定。再Open時にResourceを自動再登録して欠落を隠さない。通常変更はOS側のファイル作成・削除で発生させ、検証fixtureからrefreshを強制しない。
+- 検証操作は既存Command／Menu／StatusHandleとProjectEvent callbackを使用する。必要最小限の編集、確定失敗の切替、Resource登録、状態確認を設ける。ログはAdapter呼出回数、active payload、Root、Registry ID/参照、ProjectEvent列を記録する。Opened callbackでpayloadの確定を直接観測する。Watcher個体の同一性・破棄タイミングなど公開APIから読めない項目は既存デバッガ／部品テストと分けて記録し、推測でPASSにしない。
+- 現行コード照合：src/lib.rsのrefresh_application_project_panelはProvider・Panel ID・Registryを必要とし、DirectoryノードからWatcherを構築する。Root消失時のcanonicalize失敗でmatches=falseとなり、更新処理に到達すればWatcher開始失敗とPanel更新拒否が警告となる。src/project_directory_watcher.rsのOS error callbackは警告のみでrefreshしない。Root異常の型（src/resource_state.rsのResourceRoots::root_status/state）はあるが、このHost更新経路が消失／アクセス不能を分類して通知することは確認できていない。Rootのmetadata成功はread_dir成功と同義ではない。実機で異常通知が発生しない／分類できない場合はFAILまたは観測不能として記録し、fixtureによる分類・独自通知で製品の結果を代替しない。
+- 検証は通常保存から開始し、保存世代・互換性判断待ち・Framework設定Dirty等は既存IT-SPEC-001の残条件として明確に残す。独立した検証プロジェクトと既存共通バックアップルートを用い、SR-UI-01の証拠は上書きしない。
+- 次工程：承認後に既存IT-SPEC-001へfixtureの番号付きテストケース・観測手順を具体化し、実行用exampleを作成する。現工程は設計案の記録のみ、製品・テストコード未変更、100%条件未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
