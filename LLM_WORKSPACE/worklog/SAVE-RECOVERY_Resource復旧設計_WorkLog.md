@@ -454,6 +454,12 @@
 - 検証データは専用SR-UI-03のA/B、payloadと登録Resource各1件。基準値は明示登録・保存後に取得し、試行ごとに初期化。外部変化をfixtureで補完しない。観測不能・再現不能・FAILを区別し、未観測の内部状態を合格扱いしない。元のIT-SPEC-001の残条件は維持。
 - 今工程は設計承認記録・テスト仕様作成のみ。検証example・テストコード・製品コード未変更、全SR-UI-03未実施。次工程で既存APIを使用する検証用exampleを作成し、実機実行の準備を行う。単体テスト100%条件未達、develop未マージ。
 
+## SR-UI-03 検証用example実装
+
+- 承認済み設計／IT-SPEC-001のSR-UI-03-01〜07を参照し、examples/verify_save_recovery.rsを作成、Cargo.tomlへexample登録。既存サンプルとsrc製品コードは不変。既存ApplicationProjectAdapter、UnsavedNotification、Command、Menu、Status、ProjectEvent／ApplicationEvent、Project Panel Provider、RegistryAccessのみ使用。
+- 通常保存のapplication/payload.txtを実データとして扱い、検査はread-only、確定失敗注入はactive payload置換前。保存値を明示操作で設定する。固定Directoryノードresourcesを返し、HostからのPANEL_REQUESTを記録するだけで、独自Watcher・強制refresh・Root判定／復旧は追加しない。登録は明示操作のみ、Open後のRegistry確認は読取のみ。Projectスコープの登録参照はregistered.txt（resources相対）。イベント、payload、確定試行／成功数、Registry参照を標準出力へ記録。
+- テスト仕様にexample配置、実行方法、メニュー操作と観測限界を同期。PANEL_REQUESTはWatcher callback数ではない。Registryの次フレーム読取をOpened通知瞬間の直接観測とみなさない。元の合格条件は変更なし。現行作業環境にcargo/rustc/rustfmtなし、静的API照合のみ実施。PR CIのfmt／clippy／3 OS all-targetsビルド・全テスト待ち。実機SR-UI-03は全件未実施、100%条件未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

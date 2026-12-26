@@ -58,7 +58,7 @@ IT-SPEC-001/001-02・001-04のうち、Root正常時の同一Root Openに対す�
 
 ### 状態保持・監視対応Applicationによる実機検証（SR-UI-03）
 
-既存exampleとは分離した検証用example `verify_save_recovery` を使用する（未実装）。通常保存による検証を先行し、IT-SPEC-001/001-01〜06の該当部分を具体化する。製品API、独自Watcher、自動復旧、独自Root異常通知、自動再登録は追加しない。既存Adapter、Command、Menu、Status、ProjectEvent、ApplicationEvent、Project Panel ProviderおよびRegistryAccessだけで操作・観測する。
+既存exampleとは分離した検証用example `verify_save_recovery`（`examples/verify_save_recovery.rs`）を使用する。通常保存による検証を先行し、IT-SPEC-001/001-01〜06の該当部分を具体化する。製品API、独自Watcher、自動復旧、独自Root異常通知、自動再登録は追加しない。既存Adapter、Command、Menu、Status、ProjectEvent、ApplicationEvent、Project Panel ProviderおよびRegistryAccessだけで操作・観測する。
 
 準備：共通バックアップルート配下の `workflow-ide-framework/SR-UI-03` に独立した検証worktree、Project-A／Project-B、ログと比較記録を置く。両Projectに `application/payload.txt`（A: saved-A、B: saved-B）、`resources/registered.txt` を用意する。明示操作で各Resourceを登録して保存し、各Projectの実際のRegistry IDと参照、metadata、payload、全保存対象ファイルのSHA-256を基準として記録する。Aの未保存値はdirty-A、metadataの未保存値はdirty-meta-Aとする。試行ごとに初期状態へ戻し、試行ID、操作、Adapter確定呼出回数の差分、Project/Application Event列、観測された値、ファイル比較結果を記録する。意図的な外部変更ファイル以外の保存対象を変更しない。
 
@@ -73,6 +73,8 @@ IT-SPEC-001/001-02・001-04のうち、Root正常時の同一Root Openに対す�
 | SR-UI-03-07 | 001-06 | AをDirtyにしてClose取消、別試行でClose承認。Aを再度開いてDirtyにし、終了取消と終了承認を個別試行。 | 取消時は旧状態を維持しClosed／Closingなし。承認時のみ既存Close／終了契約成立。Close／終了の確定Open呼出増分0。 |
 
 観測上の制約：外部のRoot状態は操作の成立証拠でありFrameworkの異常通知の代替ではない。ProviderはDirectoryノードを固定して返すだけとし、外部変更時の強制refresh、独自Root監視、判定補完は行わない。失敗・取消時のWatcher同一性、成功時のWatcher再構築／旧通知停止、3 ownerそれぞれのDirty、Opened時のFramework session等は既存デバッガ等で直接観測可能な場合にのみPASSとする。公開APIで観測できない項目は観測不能と記録し、表示や総Dirtyのみから推測しない。異常状態を再現できない試行は未実施とする。アクセス権限変更は隔離検証Projectのみを対象とし、アクセス復旧手順の確立前に実施しない。
+
+実行方法：検証worktreeから `cargo run --example verify_save_recovery`。Verifyメニューの `saved-A`／`saved-B`／`dirty-A` はpayload編集、`Toggle Open failure` は確定失敗注入、`Register resource` は既存RegistryAccessで明示登録、`Inspect registry` は読取確認である。新規保存時のpayloadはinitialなので、各Projectの初回作成後、所定のsaved値を選び、外部からresources/registered.txtを作成し、明示登録して通常保存してから基準値を取得する。Projectスコープ参照はresourcesからの相対パスregistered.txtである。標準出力のSR-UI-03行にOPEN_ATTEMPT／OPEN_SUCCESS／OPEN_FAILED、PROJECT_EVENT／APPLICATION_EVENT、REGISTRY、PANEL_REQUESTを記録する。PANEL_REQUESTはProvider呼出回数でありWatcher callback回数ではない。RegistryはOpenイベントの次のUI更新で読取を行うため、Opened通知瞬間のRegistry観測の代替ではない。初回ソース登録後のCI・実画面は未確認。
 
 この段階では通常保存・即時Openの検証に限定する。保存世代方式、互換性／整合性判断待ちの取消と成立、Framework候補構築失敗、Framework設定の独立Dirty等は元の結合テスト手順に残す。SR-UI-03の結果だけでIT-SPEC-001全体をPASSとしない。現時点では全件未実施。
 
