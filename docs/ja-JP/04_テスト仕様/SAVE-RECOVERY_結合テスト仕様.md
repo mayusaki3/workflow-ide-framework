@@ -56,6 +56,26 @@ IT-SPEC-001/001-02・001-04のうち、Root正常時の同一Root Openに対す�
 
 この先行確認は既存サンプルのmetadata Dirtyのみを用いるため、Root消失・アクセス不能、Application編集、Framework設定編集、Registry・Watcher・Opened／確定回数、判断待ち、保存世代の検証を含まない。SR-UI-01全件合格でも001-02・001-04全体の合格とはしない。未実施の条件は既存の実機結合テスト手順に残す。
 
+### 状態保持・監視対応Applicationによる実機検証（SR-UI-03）
+
+既存exampleとは分離した検証用example `verify_save_recovery` を使用する（未実装）。通常保存による検証を先行し、IT-SPEC-001/001-01〜06の該当部分を具体化する。製品API、独自Watcher、自動復旧、独自Root異常通知、自動再登録は追加しない。既存Adapter、Command、Menu、Status、ProjectEvent、ApplicationEvent、Project Panel ProviderおよびRegistryAccessだけで操作・観測する。
+
+準備：共通バックアップルート配下の `workflow-ide-framework/SR-UI-03` に独立した検証worktree、Project-A／Project-B、ログと比較記録を置く。両Projectに `application/payload.txt`（A: saved-A、B: saved-B）、`resources/registered.txt` を用意する。明示操作で各Resourceを登録して保存し、各Projectの実際のRegistry IDと参照、metadata、payload、全保存対象ファイルのSHA-256を基準として記録する。Aの未保存値はdirty-A、metadataの未保存値はdirty-meta-Aとする。試行ごとに初期状態へ戻し、試行ID、操作、Adapter確定呼出回数の差分、Project/Application Event列、観測された値、ファイル比較結果を記録する。意図的な外部変更ファイル以外の保存対象を変更しない。
+
+| 検証番号 | 対応枝番 | 操作 | 合格条件 |
+|---|---|---|---|
+| SR-UI-03-01 | 001-01 | Aを開き、resources配下に未登録の一時検証ファイルを外部から作成し、その後削除する。 | Hostの既存WatcherによりPanelが更新される。通常変更をRoot異常と扱わず、既存登録ID・編集値・保存内容を保持。 |
+| SR-UI-03-02 | 001-01 | AをDirtyにしてRootを同じ検証親ディレクトリ内で隔離・復元。別試行でRootの読み取り不能を再現し復元する。 | OSからRoot正常、消失、アクセス不能を独立に確認する。Framework自身の観測結果で通常変更とRoot異常および消失／アクセス不能を区別し、旧Project・payload・metadata・Dirty・Registryを保持、Closed／Openedなし。Root状態を再現できなければ未実施、分類・通知が出なければFAIL。 |
+| SR-UI-03-03 | 001-02 | AをDirtyにし、Root復元後にAをOpenしてDirty確認をキャンセル。初期状態を戻し、Bでも同じ取消を試行。 | Aのdirty-A、dirty-meta-A、Dirty、Registry、sessionを維持。確定呼出増分0、Openedなし。保存内容不変。 |
+| SR-UI-03-04 | 001-03 | AをDirtyにし、確定失敗注入をONにしてA、別試行でBをOpenし、破棄を承認。 | 確定呼出増分1・エラー、旧Aのpayload・metadata・Dirty・Registry・session保持、Openedなし。保存内容不変。失敗注入は状態置換前に行う。 |
+| SR-UI-03-05 | 001-04 | 失敗注入をOFFにしてDirtyなAを同一Root Open、破棄承認。 | 確定呼出増分1、Opened増分1。通知時のpayload=saved-A、通常保存のmetadata・登録ID/参照に復帰、Dirtyなし。保存内容不変。自動再登録なし。 |
+| SR-UI-03-06 | 001-04/05 | A→BのOpen成立後、AおよびBのresourcesに別々の一時検証ファイルを外部から作成・削除。同一Root再Open後のAでも変更通知を検証する。 | Bのpayload=saved-B、Bの登録内容・Root、Opened増分1。新Rootの変更がPanelに反映され、旧Rootの内容・通知・検証結果が新セッションへ混入しない。保存内容不変。 |
+| SR-UI-03-07 | 001-06 | AをDirtyにしてClose取消、別試行でClose承認。Aを再度開いてDirtyにし、終了取消と終了承認を個別試行。 | 取消時は旧状態を維持しClosed／Closingなし。承認時のみ既存Close／終了契約成立。Close／終了の確定Open呼出増分0。 |
+
+観測上の制約：外部のRoot状態は操作の成立証拠でありFrameworkの異常通知の代替ではない。ProviderはDirectoryノードを固定して返すだけとし、外部変更時の強制refresh、独自Root監視、判定補完は行わない。失敗・取消時のWatcher同一性、成功時のWatcher再構築／旧通知停止、3 ownerそれぞれのDirty、Opened時のFramework session等は既存デバッガ等で直接観測可能な場合にのみPASSとする。公開APIで観測できない項目は観測不能と記録し、表示や総Dirtyのみから推測しない。異常状態を再現できない試行は未実施とする。アクセス権限変更は隔離検証Projectのみを対象とし、アクセス復旧手順の確立前に実施しない。
+
+この段階では通常保存・即時Openの検証に限定する。保存世代方式、互換性／整合性判断待ちの取消と成立、Framework候補構築失敗、Framework設定の独立Dirty等は元の結合テスト手順に残す。SR-UI-03の結果だけでIT-SPEC-001全体をPASSとしない。現時点では全件未実施。
+
 既存部品テストの再利用：`tests/project_directory_watcher.rs`（通知、drop後通知停止、監視対象識別）、`tests/project_panel_hybrid.rs` の `pp_hyb_012_project_lifecycle_drops_stale_notifications`、`tests/registry_lifecycle_integration.rs` の REG-LIFE-001／007、`tests/resource_state.rs` のRoot状態分離。これらは部品境界の回帰確認であり、上記host結合手順の代替ではない。
 
 ## SAVE-RECOVERY-IT-SPEC-002 Save Asによる復旧
