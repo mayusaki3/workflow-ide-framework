@@ -460,6 +460,12 @@
 - 通常保存のapplication/payload.txtを実データとして扱い、検査はread-only、確定失敗注入はactive payload置換前。保存値を明示操作で設定する。固定Directoryノードresourcesを返し、HostからのPANEL_REQUESTを記録するだけで、独自Watcher・強制refresh・Root判定／復旧は追加しない。登録は明示操作のみ、Open後のRegistry確認は読取のみ。Projectスコープの登録参照はregistered.txt（resources相対）。イベント、payload、確定試行／成功数、Registry参照を標準出力へ記録。
 - テスト仕様にexample配置、実行方法、メニュー操作と観測限界を同期。PANEL_REQUESTはWatcher callback数ではない。Registryの次フレーム読取をOpened通知瞬間の直接観測とみなさない。元の合格条件は変更なし。現行作業環境にcargo/rustc/rustfmtなし、静的API照合のみ実施。PR CIのfmt／clippy／3 OS all-targetsビルド・全テスト待ち。実機SR-UI-03は全件未実施、100%条件未達、develop未マージ。
 
+## SR-UI-03 検証用exampleのCI確認（2026-12-26）
+
+- PR #8、commit 863ae08cbeca03bae83997c9249134f338b57e7d。通常CI run 51898745640全5ジョブPASS（fmt、clippy、Windows／macOS／Ubuntu各370件、失敗0）。各OSのログでexamples/verify_save_recovery.rsのテストハーネス起動（0 tests）を確認し、all-targetsコンパイル成立を確認。GUI本体の起動・手動操作は未実施。
+- coverage run 51898745698成功、370件PASS。raw全体line 51.71%、region 48.77%、function 52.96%、branch未計測。単体テスト100%条件は未達。
+- 次工程：Windowsの独立worktree SR-UI-03/sourceを該当commitに固定し、cargo run --example verify_save_recoveryで起動。SR-UI-01/02の成果を変更しない。標準出力を検証ルートに記録する。製品コード・テスト仕様未変更、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
