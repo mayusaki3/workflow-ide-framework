@@ -310,6 +310,162 @@
 - 本工程で変更するのはWorkLogのみ。実装、先行テスト正式配置、コンパイル、CI、カバレッジ100%確認および実機検証は未完了。RootUnavailable、Workspace UI復元失敗契約、欠落Save As救出全体、HLDocS全体監査は今回の実装範囲外として維持する。
 - 次工程：承認済み契約の製品コード・既存テスト呼出元・API Referenceを実装単位として変更し、先行テストを有効化して検証する。
 
+## Open確定API・共通Dirty確認の実装（2026-12-19）
+
+- developのb9f8ab3を基点に一時ブランチ `feature/open-commit-dirty` で実装。必須Adapter method 1件、型消去転送、ControllerのOpen／accept_openの確定順序およびDirty確認、既存UIの共通確認に限定した。
+- 既存候補照合を通常形式にも適用し、世代形式は同一検証済みgenerationを参照する。Rootが読めなくなった通常候補は確定できない。Application成功前に旧Framework状態は破棄しない。追加Public Reload／rollback／Eventなし。
+- 既存Adapter 8か所と全Controller呼出元を対応。REG-LIFE-007を実ファイルの検査経路に変更。先行16件をtests直下へ移動し、テスト仕様・API Referenceの配置／引数を同期した。他リポジトリは未変更。
+- ローカルRust環境なし。静的な呼出元照合のみ実施。CIでのコンパイル、全テスト、fmt、clippy、カバレッジ100%、実機検証は未確認。未検証のままdevelopへマージしない。次工程はPR上の検証結果確認と必要な修正。
+
+## Open確定APIの初回CI検証・静的解析修正（2026-12-19）
+
+- PR #8、commit 287b975、Actions run 50433146944。Windows・Ubuntu・macOSともライブラリとStep 1サンプルのビルド成功、cargo test --all-targets --all-features は各361件合格、失敗・ignoreなし。Open確定 UT-SPEC-02-001/01〜16 も各16件合格。
+- fmtはsrc/lib.rs、src/project_controller.rs、src/project_open.rs、tests/project_open_commit.rsの4ファイル・47差分。CIのrustfmt差分を最新の該当ソースへそのまま適用した。
+- Clippyは既存src/project_save_generation.rsのresource_metadata_is_unsafeに対するneedless_boolエラー（非Windows）の1件。cfg別の真偽式へ変更し、Windowsのreparse pointと全OSのsymlink判定を維持。規約の緩和・警告抑止・機能追加なし。Cargoのsoftbuffer未使用依存警告は別件であり変更しない。
+- 修正後CIは未確認。カバレッジ100%測定・UI実機検証は未実施。developへは未マージ。
+
+## Open確定APIの再検証・カバレッジ測定準備（2026-12-20）
+
+- PR #8、commit e619a32、Actions run 50449340387の5ジョブが合格。fmt／clippy成功。Windows・Ubuntu・macOSのbuild／sample build／全テスト各361件合格、失敗・ignoreなし。UT-SPEC-02-001/01〜16は各16件合格。
+- Application単体テスト仕様の100%条件は維持する。既存CIに測定がないため、一時作業ブランチにcoverage計測専用workflowを設ける。cargo-llvm-covのstable計測で全targets／全featuresのline・region・functionの集計と未実行行、JSONを取得する。初回は実測値把握のため閾値を設定せず、測定成功を100%合格とは扱わない。OS依存分岐・UI結合検証および不安定なbranch coverageの扱いは別途確認する。
+- 測定専用workflowは今回の検証用であり、developへの恒久導入は別判断。製品コード・テスト仕様・テストコードの変更なし。カバレッジ結果を確認し、変更範囲と既存の未網羅範囲を区別して必要なテストを検討する。
+- 参照: https://github.com/taiki-e/cargo-llvm-cov （オプション・CI導入例）
+- developへのマージは未実施。UI実機検証、カバレッジ100%確認は未完了。
+
+## Open確定APIのカバレッジ初回測定・不足テスト補完（2026-12-21）
+
+- PR #8、commit 7835b0a、計測run 50609041762は成功。全体line 51.10%（11659行中5701未実行）、function 52.51%、region 48.03%。branchは未計測。coverage JSON artifact 17359431202。通常CI run 50609041660も5ジョブ合格。
+- ファイル全体のline: project_adapter_erased.rs 97.48%、project_open.rs 91.78%、project_save_generation.rs 91.44%、project_controller.rs 85.69%、project_adapter.rs 75.38%、lib.rs 7.55%。既存GUIほかの未網羅は今回の改修と区別するが、100%合格条件を変更しない。
+- PR差分の追加行番号とCI Uncovered Linesを照合。今回の変更行と重なる未実行行はController 12行、lib.rs 66行、その他の変更対象srcファイル0行。これは未実行行リストとの積集合であり、変更行coverage率・分岐網羅率を意味しない。既存行にも未実行箇所が残る。
+- UT-SPEC-02-001/17〜20をテスト仕様に追記し、tests/project_open_commit.rsに対応する4件を追加：候補改変／確定権再利用拒否、通常metadata変更／消失、同一内容の別世代への切替、pointer消失／不正化。各ケースで旧Project・Dirty・Application状態保持、確定method未呼出を確認する。製品コード未変更。
+- 同時I/O変化でしか到達しない経路およびUI取消／確定操作は未検証。実製品の分岐をテストのためだけに増やさない。追加テストのCI・再計測結果を確認後、残存範囲と実機結合検証を整理する。100%未達、develop未マージ。
+
+## Open確定APIの追加テスト再検証・整形修正（2026-12-21）
+
+- PR #8、commit 9659f07、通常CI run 50693013655。Windows・Ubuntu・macOSのbuild／全テスト各365件合格（失敗・ignoreなし）、UT-SPEC-02-001/01〜20は各20件合格。Clippy成功。fmtはtests/project_open_commit.rsの配列引数整形1箇所のみ不合格。CI提示差分を適用し、再検証待ちとする。製品コードおよびテスト内容は変更しない。
+- coverage run 50693013648は成功。全体line 51.18%（11659行中5692未実行）、region 48.08%、function 52.51%。Controller line 86.99%（692行中90未実行）、region 86.39%、function 83.05%。その他の対象ファイルは前回と同値。branchは未計測。artifact 17392529003。
+- 前回確認したControllerの変更行と重なる未実行行12行のうち7行が実行済みとなった。残りは164〜166行（再照合中のpointer消失）、225〜226行（UI取消経路）。lib.rsの変更行66行の未実行は残る。行番号は計測対象commit基準。積集合による比較であり変更行coverage率、分岐網羅率は未確認。
+- 製品処理をテスト都合で増やさず、次工程で既存の番号付き実機結合検証と残存自動テストの検証方法を整理する。全体100%条件は未達のためdevelop未マージ。既存未網羅と今回の変更範囲を区別して評価する。
+
+## Open確定APIの整形修正後CI・残存検証設計（2026-12-21）
+
+- PR #8、commit 0080c01。通常CI run 50816173494は全5ジョブ合格（fmt、clippy、Windows／Ubuntu／macOSのbuild／全テスト各365件合格、失敗・ignoreなし、UT-SPEC-02-001/01〜20は各20件PASS）。
+- coverage run 50816173582成功、artifact 17444905774。全体line 51.18%（11659行中5692未実行）、region 48.08%、function 52.51%。Controller line 86.99%（692行中90未実行）、region 86.39%、function 83.05%。前回と同一。branch未計測。製品コード未変更。
+- Controller変更行の残存は164〜166（形式検出後のpointer消失）と225〜226（候補取消）、lib.rsの変更行66行はhost側経路。形式検出とresolveが独立した読み取りであり、途中のpointer消失は通常の決定的な自動テストで再現するための同期点がない。20の判断待ち中消失とは異なる。テスト専用製品APIや競合依存テストを追加せず、隔離Projectでのデバッガ停止による検証を候補とする。未計測の単体網羅を合格に読み替えない。
+- 既存の世代互換性・整合性拒否（194〜196）と候補取消（225〜227）について既存仕様内の決定的な単体テスト21・22を設計。前者は既存世代用Adapterの検査結果切替、後者はcrate内から実際の候補取消と再確定拒否を検証する。テストコードは未作成。UIの実際の取消や通知・Watcher切替はIT-SPEC-001/001-01〜06を再利用する。追加機能・専用復旧機構なし。
+- 次工程：21・22の番号付きテストコード作成、CIおよび計測。その後host結合検証と残存箇所の評価。既存コードを含む100%条件は未達、develop未マージ。HLDocS全体監査は未実施。
+
+## Open確定APIの追加テスト21・22実装（2026-12-21）
+
+- UT-SPEC-02-001/21をtests/project_open_commit.rsへ追加。実在する保存世代の検査結果を非互換・変換済み・不整合（can_open true／false）に個別設定し、確定処理未呼出、旧Project・3 owner Dirty・Registry・Application編集保持、旧／候補ファイルおよびpointer不変を確認する。
+- UT-SPEC-02-001/22をsrc/lib.rsのcfg(test)内へ追加。既存RegistryテストAdapterを実データの保存・読込と確定回数を保持するfixtureへ変更し、同一Rootの実保存データを使ってOpen判断待ち・取消・取消済み候補の確定拒否・再検査後の確定成功を検証する。既存Registryテストも同fixtureを使用。UI操作の検証はIT-SPEC-001/001-02に残る。
+- 製品コード、Public API、機能、合格条件は変更しない。テスト仕様の配置を同期。実行環境にcargo/rustfmtがないため、CIでのfmt／clippy／ビルド／全テストおよびcoverage再測定を待つ。未実行のため追加テスト合格とは扱わない。develop未マージ。
+
+## Open確定APIのテスト21・22検証と整形修正（2026-12-22）
+
+- PR #8、commit 6e850f5、通常CI run 50828804628：Windows・Ubuntu・macOSのbuild／全テスト各367件合格（失敗・ignoreなし）。UT-SPEC-02-001/01〜22は各22件合格。Clippy成功。fmtはsrc/lib.rsのテスト用path式1箇所のみ不合格。CI提示の整形差分を適用し再検証待ち。製品処理・テスト内容の変更なし。
+- coverage run 50828804627成功、artifact 17450152261。Controller line 87.86%（692行中84未実行）、region 87.05%、function 84.75%。前回の未実行194〜196（世代検査拒否）、225〜227（取消）が実行済みとなり、今回変更行と重なる残存は164〜166の3行（初回形式検出後のpointer消失）。branch未計測。
+- raw集計は全体line 51.61%（11758行中5690未実行）、region 48.67%、function 52.80%、lib.rs line 10.46%（3011行中2696未実行）。前回からcrate内テストコードが計測対象に加わり分母も増えたため、raw全体・lib.rsの増加を製品コードのカバレッジ改善と同一視しない。Controllerの分母は不変。UI実機結合は未実施であり、テスト22をUI検証の代替としない。
+- 次工程：整形後のCI確認、IT-SPEC-001の実機検証環境・手順と競合再現の具体化。カバレッジ目的の製品機構追加は行わず、残存の既存コード網羅と今回の改修範囲を分けて評価する。100%条件は未達、develop未マージ。
+
+## Open整形再検証・既存Watcher停止テストの失敗調査（2026-12-22）
+
+- PR #8、commit 640dd31。通常CI run 50835531297全5ジョブ合格（fmt、clippy、Windows／Ubuntu／macOS各367テストPASS、UT-SPEC-02-001/01〜22各22件PASS）。
+- coverage run 50835531316の初回attemptはtests/project_directory_watcher.rs:84のpp_dir_005_dropped_watcher_stops_notificationsで失敗（dropped watcher still notified）。計測は中断し、今回commitの網羅率は未取得。失敗の再現性確認のため同runの失敗ジョブ再実行を要求済み。再実行が合格しても初回失敗の記録を消さない。
+- src/project_directory_watcher.rsとtests/project_directory_watcher.rsは現行developから同一内容。Watcherはnotify callbackから共有ProjectPanelRefreshHandleへ直接通知し、独自の停止境界を持たない。テストはdrop後に既存pendingを消費してから別ファイルを作成する。非同期callbackの遅延・競合が原因候補（未確定）。HostはOpened／Created／SavedAs／Closedで旧Watcherを破棄し、共有refresh handleを使用するため、Open再確定にも関係する。旧通知が新セッションの再描画要求となり得るが、旧データの混入はこのログからは確認されていない。
+- 対応案（未承認）：Watcher内部の有効／無効と通知操作を単一の同期境界に置き、Dropで無効化を確定させる。破棄後の遅延callbackを無視し、共有refresh handle全体のクリア、待機時間追加、世代管理の追加、Public API追加をしない。既存の停止契約を決定的な単体テストで先に検証し、既存OS通知テストも維持する。原因確定・実装は未実施。
+- 実機検証候補sample_applicationとsample_minimum_applicationを確認。統合サンプルは通常保存用Adapterを持つがApplication編集状態を確定時に読込まず、Application-owned Project Panel provider接続と世代検査対応もないため、IT-SPEC-001の全条件を単体で満たせない。既存サンプルで可能なFramework操作と状態保持Adapter／providerを用いた検証を分離する必要がある。今回は実機未実施、製品・テスト仕様・テストコード未変更。100%未達、develop未マージ。
+
+## Watcher停止境界のA案確定・テスト設計（2026-12-22）
+
+- 利用者承認A案。coverage run 50835531316の再実行（job 156902243828）も既存pp_dir_005_dropped_watcher_stops_notificationsで失敗。後続のWorkLogのみのcommit 34e9f7dのrun 50838155313は成功し、Controller line 87.86%、Watcher line 86.21%（58行中8未実行）、raw全体line 51.60%（11755行中5690未実行）。通常CI run 50838155342成功。間欠的な停止通知問題は再現済み、非同期callback遅延が原因候補であり厳密な発生順は未観測。
+- 要件：破棄完了後に旧Watcherから共有RefreshHandleへ新規の更新要求を発行しない。停止前に確定した要求や他の通知元の要求をクリアしない。新Watcherは独立して動作する。ProjectのOpen／Close／Save As契約、Root状態、Registry、公開APIは変更しない。
+- 設計：Watcher固有の非公開通知受付を所有するガードとコールバックが保持する共有状態（Arc<Mutex<Option<ProjectPanelRefreshHandle>>>を想定）を使用する。通知はlock中のSome判定と既存atomic通知発行を一体にし、ガードの破棄で同じlock下のOptionをNoneにする。通知受付ガードはOS Watcherより先に破棄し、開始途中の失敗経路でも無効になる構成とする。OS通知停止待ちのsleep／polling／retry・世代ID・Public APIは追加しない。短い排他区間で停止と通知を直列化する。既存の共有pendingを消費・消去しない。
+- Project / Resource / Layout / Notification仕様 §12に停止境界を反映し、ProjectPanel Hybrid実装前テスト仕様へPP-DIR-005-STOP-01〜03（稼働／停止、同期順序、旧新Watcher分離）を追加。既存OSテスト6件は維持。次工程で番号付き決定的テストを先行作成し、それから製品処理を変更する。
+- 本工程は設計・仕様・テスト設計のみ。テストコード・製品コード未変更、追加テスト未実行。100%条件は未達、develop未マージ。
+
+## Watcher停止テストの先行作成（2026-12-22）
+
+- 確定済み仕様§12およびPP-DIR-005-STOP-01〜03、現行Watcher／ProjectPanelRefreshHandle／既存OSテスト6件を照合。
+- src/project_directory_watcher/tests.rsへ番号付きcrate内先行単体テスト3件を追加。1は稼働時の通知と破棄後の遅延callback拒否、2はmpsc同期で通知前後の停止順序を決定的に再現、3は同一RefreshHandleを共有する旧・新Watcherの独立性と既存pending保持を確認。OSイベントを偽装したテストではなく、製品の非公開通知発行経路を直接呼ぶ設計。sleep・時間依存なし。
+- 非公開の仮のインターフェースはWatcherNotificationGate::new(refresh)とcallback()（別threadで保持・実行可能な通知関数）。callbackは所有者のdrop後も保持可能だが通知不可とする。実際のOS Watcherも同じcallbackを使用する。Public API追加なし。
+- 親moduleの登録は製品処理実装時に行う。未実装の型を参照する先行テストを既存Cargoの自動検出対象へ混入させない。ProjectPanel Hybridテスト仕様に配置と未実行状態を記録。既存OSテスト・製品コード未変更、テストのコンパイル・実行・coverageは未確認。
+- 次工程：確定済みのWatcher内部通知受付を実装し、先行テストを有効化、3 OS CIおよびcoverageを再計測する。100%条件未達、develop未マージ。
+
+## Watcher停止境界の実装・先行テスト有効化（2026-12-23）
+
+- 確定した§12の停止契約、PP-DIR-005-STOP-01〜03、および現行Watcher／RefreshHandleを再取得照合。src/project_directory_watcher.rsに非公開WatcherNotificationGateを実装。Arc<Mutex<Option<ProjectPanelRefreshHandle>>>を用い、callbackがlock内で有効性判定・更新要求発行を実行し、所有者Dropが同じlock内でNoneへ変更する。callbackは所有者から独立して保持可能。共有pendingを消去しない。
+- OS Watcherの成功通知を同じcallbackへ接続。通知受付をOS Watcherより先に破棄するstruct field順とし、watch登録は構築済みインスタンスに対して行うため登録失敗時にも停止境界を通過する。OSエラーの既存診断ログは維持。OS待ちsleep／polling／retry、世代ID、Public APIは追加しない。既存Root判定・Open／Close／Save As処理・Registry・通知集約は未変更。
+- 先行テスト3件を親moduleのcfg(test)で有効化。既存OSテスト6件、先行テストの内容は未変更。ProjectPanel Hybridテスト仕様の配置・状態を同期。
+- 現行実行環境にcargo／rustc／rustfmtなし。静的照合のみ実施。PR CIのfmt／clippy／3 OSビルド・テスト、およびcoverage再測定待ち。Watcher停止契約・追加テスト合格・100%条件は未確認。develop未マージ。
+
+## Watcher停止境界のCI検証・整形修正（2026-12-23）
+
+- PR #8、commit 69361f3。通常CI run 51094363064でWindows／Ubuntu／macOSのbuild／全テスト各370件合格、失敗・ignoreなし。PP-DIR-005-STOP-01〜03およびtests/project_directory_watcher.rsの既存OSテスト6件が全OSでPASS。前回間欠失敗したdrop後通知停止テストも3 OSおよびcoverage実行でPASS。Clippy成功。fmtはWatcherNotificationGate::dropの1箇所のみ不合格で、CI提示差分を適用した。整形後CI未確認。
+- coverage run 51094362865成功、artifact 17562211945。Watcher line 91.25%（80行中7未実行）、region 85.90%、function 100%。未実行行一覧は71、80、84、92、109、116（計測対象commitの行番号）。新設した通知受付／callback／Dropは未実行行なし。残存は既存のpath不正、root外等、OSエラー診断、監視なし、canonicalize失敗などの経路。ファイル行100%・region100%・branchは未達または未計測。
+- Controller line 87.86%（692行中84未実行）、raw全体line 51.69%（11777行中5689未実行）、region 48.77%、function 52.96%。テストコードを含むraw集計。前回のWatcher間欠失敗は今回観測されないが有限回の合格で全タイミングの無故障を保証しない。整形修正後の再検証を行う。
+- テスト仕様に結果を反映。今回の変更は整形のみ、製品動作およびテスト内容は不変。次工程はCI再確認とIT-SPEC-001の実機検証環境の準備。既存未網羅は今回改修と区別して整理する。100%未達、実機未実施、develop未マージ。
+
+## Watcher整形後CI・Windows実機先行検証準備（2026-12-23）
+
+- PR #8、commit ab0ee343d41a41af95e64e9dfc769862eaf7ab2d。通常CI run 51195376630全5ジョブ成功（fmt、clippy、Windows／Ubuntu／macOS各370件PASS、失敗なし）。coverage run 51195376500成功、370件PASS。PP-DIR-005-STOP-01〜03および既存drop後停止テストは全OSとcoverageで合格。
+- Controller line 87.86%（692行中84未実行）、Watcher line 91.57%（83行中7未実行）、region 85.90%、function 100%。Watcherのline変化は整形による分母増加であり、新たな経路の実行ではない。raw全体line 51.71%（11780行中5689未実行）、region 48.77%、function 52.96%。branch未計測。単体テスト100%条件未達。
+- IT-SPEC-001にWindows実機先行確認SR-UI-01-01〜03を記録。現行sample_minimum_application、metadata更新、タイトル、同一RootのOpenおよびDirty確認のUI実装と日本語リソースを照合済み。この既存サンプルはApplication payload、独自provider、保存世代を持たないため、通常保存のmetadata Dirty・キャンセル・承認して開き直し・保存ファイルSHA-256不変を先行検証し、他の成立条件は未実施として分ける。
+- 本工程はCI結果記録・実機手順具体化のみ。製品・単体テストコードは変更しない。Windows実機での操作・SHA比較は未実施。develop未マージ。
+
+## Windows実機先行検証・Dirty状態確認（2026-12-26）
+
+- SR-UI-01-ENV-01：利用者のWindows環境で検証用worktreeのHEADがab0ee343d41a41af95e64e9dfc769862eaf7ab2dと一致。既存develop作業ツリーとは分離。
+- SR-UI-01-ENV-02：sample_minimum_applicationのビルド・起動・日本語描画を利用者提供ログとスクリーンショットで確認。Vulkanのlayer manifest registry lookup警告あり、起動は成功。
+- SR-UI-01-01：Project-Aの保存後、利用者提供SHA-256はproject.toml=644C7C896F89C7F4D4B4FA5508BA0BA7BC3A82BA1713E32FC7B0C50B28EE54F4、framework/framework_settings.toml=C7715C5A16BB2CCC3340BED8A48F7F398113637548472B86A0A594EEE331AC39。説明saved-01からdirty-01への変更・Dirty表示等の確認結果は利用者報告OK。SR-UI-01-01 PASS。SR-UI-01-02・03の実機Open・SHA比較は未実施。
+- UI改善指摘：メニュー項目のセンタリングが見づらいとの利用者報告。項目名の左揃え・ショートカット欄の右揃えを改善候補として記録する。表示修正の詳細は未確定、今回のOpen検証と分離し、検証対象の製品コードは変更しない。
+- 100%単体テスト条件およびIT-SPEC-001全体の合格は未達。develop未マージ。
+
+## Windows実機先行検証・開き直し確認完了（2026-12-26）
+
+- 対象commit ab0ee343d41a41af95e64e9dfc769862eaf7ab2d、Windows、sample_minimum_application、Project-A。SR-UI-01-01は前項でPASS。
+- SR-UI-01-02 PASS：同一RootのOpenに対するDirty確認をキャンセル。説明dirty-01とタイトル末尾の*を保持（利用者確認）。project.toml、framework/framework_settings.tomlのSHA-256は両方とも基準値との比較PASS（利用者提供PowerShell出力）。
+- SR-UI-01-03 PASS：同一RootのOpenで「保存せずに続行」を選択。説明saved-01へ復帰、タイトル末尾の*消失（利用者確認）。同じ2ファイルのSHA-256は両方とも基準値との比較PASS。SR-UI-01全3件PASS。
+- 合格範囲は通常保存・Root正常時のmetadata Dirty、キャンセル、成功Openおよび上記2ファイルの不変性。IT-SPEC-001/001-02・001-04全体のPASSではない。Root異常、ApplicationやFramework設定の編集、Registry／Watcher／Event列、確定失敗、判断待ち、保存世代等の実機条件は未確認。残りは既存テスト仕様に従う。
+- メニュー項目の揃えは別のUI改善候補として保留。製品コード・テスト仕様の変更なし。カバレッジ100%条件は未達、develop未マージ。
+
+## Windows実機先行検証・Root消失／復帰（2026-12-26）
+
+- 対象はSR-UI-01と同じcommit ab0ee343d41a41af95e64e9dfc769862eaf7ab2d、Windows、sample_minimum_application、Project-A。既存バックアップ配下でRootを削除せず名前変更・復元し、SR-UI-01の保存時基準値を継続使用。
+- SR-UI-02-01 PASS：metadata説明dirty-02、未保存状態でProject-AをProject-A.root-offlineに変更。PowerShellでRootExists=False、OfflineExists=True。利用者は開いたProject・編集内容・Dirty保持の確認項目OKと報告。
+- SR-UI-02-02：名前をProject-Aに復元。PowerShellでRootExists=True、OfflineExists=Falseを確認。復帰後のdirty-02と*保持は次工程の前提として提示（画面の個別出力なし）。
+- SR-UI-02-03 PASS：同一Rootを開き直し、「保存せずに続行」で説明saved-01、Dirtyなしへ復帰。利用者確認項目OK、project.tomlとframework_settings.tomlのSHA-256比較はいずれもPASS。
+- 確認範囲はRootの物理的消失・復帰を挟むmetadata保持および復帰後の通常Open。最小サンプルはProject Panel Providerを登録しないためHostのWatcher起動条件を満たさず、Root異常通知、Watcher・Registry・Event列、Application状態、アクセス不能、確定失敗、保存世代等は未確認。IT-SPEC-001全体の合格ではない。以降は既存APIを利用する状態保持・監視対応の検証Applicationが必要。製品APIや専用復旧機能を追加しない。
+- 製品コード・単体テストコード未変更。単体テスト100%条件未達、develop未マージ。
+
+## 状態保持・監視対応の実機検証Application設計案
+
+- 目的：IT-SPEC-001の残存実機条件を、Kairi hostを実際に起動して観測する。既存の最小サンプルを改造せず、既存APIのみを使う検証専用example（仮名 `verify_save_recovery`）を1つ用意する。製品コード、公開API、自動復旧、独自Watcher、独自更新タイマーは追加しない。
+- Applicationデータは1個の文字列（保存値saved／未保存値dirty）と通常保存の単一ファイルを用いる。Adapterと検証コマンド・event callbackの状態を共有し、既存ApplicationProjectAdapterのinspect/checkは非破壊、open_project_dataは読込・検証成功後にのみ状態を置換。意図的な確定失敗は状態置換前に返す。編集操作は既存UnsavedNotification::mark_unsavedを使用し、Framework metadataのDirtyとは分けて観測する。
+- Project Panel Providerは固定のDirectoryノード1個（例：resources）を返し、既存application_project_panel経由でHost自身のWatcherを稼働させる。登録Resourceについては既存RegistryAccessのregister/find_by_reference/find_by_idを用い、ID・参照の記録は読取と明示操作に限定。再Open時にResourceを自動再登録して欠落を隠さない。通常変更はOS側のファイル作成・削除で発生させ、検証fixtureからrefreshを強制しない。
+- 検証操作は既存Command／Menu／StatusHandleとProjectEvent callbackを使用する。必要最小限の編集、確定失敗の切替、Resource登録、状態確認を設ける。ログはAdapter呼出回数、active payload、Root、Registry ID/参照、ProjectEvent列を記録する。Opened callbackでpayloadの確定を直接観測する。Watcher個体の同一性・破棄タイミングなど公開APIから読めない項目は既存デバッガ／部品テストと分けて記録し、推測でPASSにしない。
+- 現行コード照合：src/lib.rsのrefresh_application_project_panelはProvider・Panel ID・Registryを必要とし、DirectoryノードからWatcherを構築する。Root消失時のcanonicalize失敗でmatches=falseとなり、更新処理に到達すればWatcher開始失敗とPanel更新拒否が警告となる。src/project_directory_watcher.rsのOS error callbackは警告のみでrefreshしない。Root異常の型（src/resource_state.rsのResourceRoots::root_status/state）はあるが、このHost更新経路が消失／アクセス不能を分類して通知することは確認できていない。Rootのmetadata成功はread_dir成功と同義ではない。実機で異常通知が発生しない／分類できない場合はFAILまたは観測不能として記録し、fixtureによる分類・独自通知で製品の結果を代替しない。
+- 検証は通常保存から開始し、保存世代・互換性判断待ち・Framework設定Dirty等は既存IT-SPEC-001の残条件として明確に残す。独立した検証プロジェクトと既存共通バックアップルートを用い、SR-UI-01の証拠は上書きしない。
+- 次工程：承認後に既存IT-SPEC-001へfixtureの番号付きテストケース・観測手順を具体化し、実行用exampleを作成する。現工程は設計案の記録のみ、製品・テストコード未変更、100%条件未達、develop未マージ。
+
+## 状態保持・監視対応Applicationの設計承認とテスト仕様具体化
+
+- 利用者OKにより前項の最小構成設計を承認。IT-SPEC-001にSR-UI-03-01〜07を追加し、通常Resource変更、Root消失／アクセス不能、同一／別Rootの取消、確定失敗、同一Root Open、別Root切替と新旧Watcher通知、Close／終了を番号付けした。
+- 検証データは専用SR-UI-03のA/B、payloadと登録Resource各1件。基準値は明示登録・保存後に取得し、試行ごとに初期化。外部変化をfixtureで補完しない。観測不能・再現不能・FAILを区別し、未観測の内部状態を合格扱いしない。元のIT-SPEC-001の残条件は維持。
+- 今工程は設計承認記録・テスト仕様作成のみ。検証example・テストコード・製品コード未変更、全SR-UI-03未実施。次工程で既存APIを使用する検証用exampleを作成し、実機実行の準備を行う。単体テスト100%条件未達、develop未マージ。
+
+## SR-UI-03 検証用example実装
+
+- 承認済み設計／IT-SPEC-001のSR-UI-03-01〜07を参照し、examples/verify_save_recovery.rsを作成、Cargo.tomlへexample登録。既存サンプルとsrc製品コードは不変。既存ApplicationProjectAdapter、UnsavedNotification、Command、Menu、Status、ProjectEvent／ApplicationEvent、Project Panel Provider、RegistryAccessのみ使用。
+- 通常保存のapplication/payload.txtを実データとして扱い、検査はread-only、確定失敗注入はactive payload置換前。保存値を明示操作で設定する。固定Directoryノードresourcesを返し、HostからのPANEL_REQUESTを記録するだけで、独自Watcher・強制refresh・Root判定／復旧は追加しない。登録は明示操作のみ、Open後のRegistry確認は読取のみ。Projectスコープの登録参照はregistered.txt（resources相対）。イベント、payload、確定試行／成功数、Registry参照を標準出力へ記録。
+- テスト仕様にexample配置、実行方法、メニュー操作と観測限界を同期。PANEL_REQUESTはWatcher callback数ではない。Registryの次フレーム読取をOpened通知瞬間の直接観測とみなさない。元の合格条件は変更なし。現行作業環境にcargo/rustc/rustfmtなし、静的API照合のみ実施。PR CIのfmt／clippy／3 OS all-targetsビルド・全テスト待ち。実機SR-UI-03は全件未実施、100%条件未達、develop未マージ。
+
+## SR-UI-03 検証用exampleのCI確認（2026-12-26）
+
+- PR #8、commit 863ae08cbeca03bae83997c9249134f338b57e7d。通常CI run 51898745640全5ジョブPASS（fmt、clippy、Windows／macOS／Ubuntu各370件、失敗0）。各OSのログでexamples/verify_save_recovery.rsのテストハーネス起動（0 tests）を確認し、all-targetsコンパイル成立を確認。GUI本体の起動・手動操作は未実施。
+- coverage run 51898745698成功、370件PASS。raw全体line 51.71%、region 48.77%、function 52.96%、branch未計測。単体テスト100%条件は未達。
+- 次工程：Windowsの独立worktree SR-UI-03/sourceを該当commitに固定し、cargo run --example verify_save_recoveryで起動。SR-UI-01/02の成果を変更しない。標準出力を検証ルートに記録する。製品コード・テスト仕様未変更、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

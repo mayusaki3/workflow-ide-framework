@@ -19,6 +19,16 @@ struct App {
 impl ApplicationProjectAdapter for App {
     type Error = &'static str;
 
+    /// This fixture or sample has no editable Application payload to activate.
+    fn open_project_data(
+        &mut self,
+        _project_root: &ProjectContext,
+        _data_context: &ProjectContext,
+        _stored_data_version: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
     fn initialize_project(&mut self, _context: &ProjectContext) -> Result<(), Self::Error> {
         self.initialized = true;
         Ok(())

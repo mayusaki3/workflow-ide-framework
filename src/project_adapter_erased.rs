@@ -25,6 +25,13 @@ pub trait ErasedApplicationProjectAdapter {
         generation: &ProjectContext,
         stored_data_version: Option<&str>,
     ) -> Result<Option<(ProjectDataCompatibility, ProjectDataConsistency)>, String>;
+    /// Forward the fallible activation of an inspected project.
+    fn open_project_data(
+        &mut self,
+        project_root: &ProjectContext,
+        data_context: &ProjectContext,
+        stored_data_version: Option<&str>,
+    ) -> Result<(), String>;
     fn save_project_data(
         &mut self,
         context: &ProjectContext,
@@ -86,6 +93,21 @@ impl<A: ApplicationProjectAdapter> ErasedApplicationProjectAdapter for A {
             self,
             project_root,
             generation,
+            stored_data_version,
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    fn open_project_data(
+        &mut self,
+        project_root: &ProjectContext,
+        data_context: &ProjectContext,
+        stored_data_version: Option<&str>,
+    ) -> Result<(), String> {
+        ApplicationProjectAdapter::open_project_data(
+            self,
+            project_root,
+            data_context,
             stored_data_version,
         )
         .map_err(|e| e.to_string())

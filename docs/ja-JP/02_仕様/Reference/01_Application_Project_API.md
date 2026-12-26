@@ -119,6 +119,13 @@ pub trait ApplicationProjectAdapter {
         context: &ProjectContext,
     ) -> Result<ProjectDataConsistency, Self::Error>;
 
+    fn open_project_data(
+        &mut self,
+        project_root: &ProjectContext,
+        data_context: &ProjectContext,
+        stored_data_version: Option<&str>,
+    ) -> Result<(), Self::Error>;
+
     fn save_project_data(
         &mut self,
         context: &ProjectContext,
@@ -133,6 +140,8 @@ pub trait ApplicationProjectAdapter {
     ) -> Result<ApplicationSaveResult, Self::Error>;
 }
 ```
+
+検査methodは現在のApplication状態と保存データを変更しない。必須の `open_project_data()` は検査済みの候補を読み込み、成功時のみApplication状態を置換する。失敗時は旧状態と保存データを維持する。通常保存では `data_context` はProject Root、世代保存では検証済み世代の位置を示す。共有リソースは `project_root` を使用する。Application固有状態を持たないAdapterも明示的に成功を返す。
 
 ## 6. ProjectContext
 
@@ -150,8 +159,8 @@ Project Root を保持し、次の標準 path を提供する。
 現行実装は次の Project lifecycle operation を持つ。
 
 - `new_project()`
-- `open()`
-- `accept_open()`
+- `open(context, application, confirmed_dirty)`
+- `accept_open(context, result, application, confirmed_dirty)`
 - `save()`
 - `save_as()`
 - `close()`
@@ -159,6 +168,8 @@ Project Root を保持し、次の標準 path を提供する。
 - `project_name()`
 - `project_description()`
 - `update_project_metadata()`
+
+OpenとCloseのDirty確認を共用する。未承認のDirtyがある場合は `NeedsDirtyConfirmation` を返す。Open判断後の確定にはController自身が検査した候補が必要であり、承認だけでは旧Projectを破棄しない。Adapter成功後にFramework状態を確定する。
 
 通常の Consumer Application は Framework UI を利用する場合、これらを直接駆動する必要はない。Project lifecycle の Framework/Application境界は `ApplicationProjectAdapter` とする。
 

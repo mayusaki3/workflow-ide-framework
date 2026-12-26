@@ -267,9 +267,29 @@ mod registry_callback_tests {
         project_save::ApplicationSaveResult,
     };
 
-    struct Adapter;
+    /// Stateful fixture shared by the crate-local Registry and Open tests.
+    #[derive(Default)]
+    struct Adapter {
+        active: String,
+        activations: usize,
+        needs_decision: bool,
+    }
+
     impl ApplicationProjectAdapter for Adapter {
         type Error = &'static str;
+
+        /// Load the saved payload only at the actual Open activation boundary.
+        fn open_project_data(
+            &mut self,
+            _project_root: &ProjectContext,
+            data_context: &ProjectContext,
+            _stored_data_version: Option<&str>,
+        ) -> Result<(), Self::Error> {
+            let path = data_context.application_directory().join("data");
+            self.active = std::fs::read_to_string(path).map_err(|_| "read fixture payload")?;
+            self.activations += 1;
+            Ok(())
+        }
 
         fn initialize_project(&mut self, _: &ProjectContext) -> Result<(), Self::Error> {
             Ok(())
@@ -279,6 +299,12 @@ mod registry_callback_tests {
             _: &ProjectContext,
             _: Option<&str>,
         ) -> Result<ProjectDataCompatibility, Self::Error> {
+            if self.needs_decision {
+                return Ok(ProjectDataCompatibility::Converted {
+                    reason: None,
+                    handled: false,
+                });
+            }
             Ok(ProjectDataCompatibility::Compatible)
         }
         fn check_project_consistency(
@@ -289,9 +315,13 @@ mod registry_callback_tests {
         }
         fn save_project_data(
             &mut self,
-            _: &ProjectContext,
+            context: &ProjectContext,
             _: &str,
         ) -> Result<ApplicationSaveResult, Self::Error> {
+            std::fs::create_dir_all(context.application_directory())
+                .map_err(|_| "create fixture directory")?;
+            std::fs::write(context.application_directory().join("data"), &self.active)
+                .map_err(|_| "write fixture payload")?;
             Ok(ApplicationSaveResult {
                 data_version: Some("1".into()),
             })
@@ -338,7 +368,7 @@ mod registry_callback_tests {
         ));
         std::fs::create_dir_all(&path).unwrap();
         let context = ProjectContext::new(path.clone());
-        let mut adapter = Adapter;
+        let mut adapter = Adapter::default();
         assert_eq!(
             controller.new_project(
                 "Registry",
@@ -371,7 +401,7 @@ mod registry_callback_tests {
             Some(&mut controller)
         ));
         assert_eq!(
-            controller.open(context, &mut adapter),
+            controller.open(context, &mut adapter, false),
             ProjectCommandResult::Completed
         );
         assert!(dispatch_registry_access(
@@ -380,6 +410,111 @@ mod registry_callback_tests {
         ));
         assert_eq!(calls.borrow()[2], id);
         let _ = std::fs::remove_dir_all(path);
+    }
+
+    /// UT-SPEC-02-001/22: cancel a real inspected same-root Open, reject its
+    /// stale acceptance, then allow a freshly inspected Open.
+    #[test]
+    fn sr_ut_02_001_22_discard_pending_open() {
+        use std::{fs, path::PathBuf};
+
+        // Isolate the actual saved files and clean up even after a failed assertion.
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let path = std::env::temp_dir().join(format!("wfide-open-cancel-{}", std::process::id()));
+        fs::create_dir(&path).unwrap();
+        let _cleanup = Cleanup(path.clone());
+        let context = ProjectContext::new(path);
+        let mut controller =
+            project_controller::ProjectController::new("org.test.open.cancel", "Cancel");
+        let mut adapter = Adapter {
+            active: "saved".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            controller.new_project(
+                "Cancel",
+                "en-US",
+                None,
+                NewProjectStoragePolicy::Required,
+                Some(context.clone()),
+                &mut adapter,
+            ),
+            ProjectCommandResult::Completed
+        );
+        let reference = ResourceReference::new(ResourceScope::Project, "robot.urdf").unwrap();
+        controller.register_resource(reference).unwrap();
+        assert_eq!(
+            controller.save(&mut adapter, "cancel-save", "2026-12-21T00:00:00Z"),
+            ProjectCommandResult::Completed
+        );
+        let files = [
+            context.project_file_path(),
+            context.framework_settings_path(),
+            context.application_directory().join("data"),
+        ];
+        let before = files.each_ref().map(|path| fs::read(path).unwrap());
+        adapter.active = "unsaved".into();
+        adapter.needs_decision = true;
+        let dirty = project_resource::ProjectDirtyState {
+            metadata: true,
+            framework: true,
+            application: true,
+        };
+        controller.session.as_mut().unwrap().dirty = dirty;
+        let metadata = controller.project_file.clone();
+        let settings = controller.framework_settings.clone();
+        let registry = controller.resource_registry.clone();
+
+        let ProjectCommandResult::NeedsOpenDecision(candidate) =
+            controller.open(context.clone(), &mut adapter, true)
+        else {
+            panic!("expected decision");
+        };
+        controller.discard_pending_open();
+        assert!(matches!(
+            controller.accept_open(context.clone(), candidate, &mut adapter, true),
+            ProjectCommandResult::Failed(message) if message.contains("requires controller inspection")
+        ));
+        let session = controller.session.as_ref().unwrap();
+        assert_eq!(session.context(), Some(&context));
+        assert_eq!(session.dirty, dirty);
+        assert_eq!(session.current_save_id.as_deref(), Some("cancel-save"));
+        assert_eq!(controller.project_file, metadata);
+        assert_eq!(controller.framework_settings, settings);
+        assert_eq!(controller.resource_registry, registry);
+        assert_eq!(adapter.active, "unsaved");
+        assert_eq!(adapter.activations, 0);
+        assert_eq!(files.each_ref().map(|path| fs::read(path).unwrap()), before);
+
+        let ProjectCommandResult::NeedsOpenDecision(fresh) =
+            controller.open(context.clone(), &mut adapter, true)
+        else {
+            panic!("expected a new decision");
+        };
+        assert_eq!(
+            controller.accept_open(context.clone(), fresh, &mut adapter, true),
+            ProjectCommandResult::Completed
+        );
+        let session = controller.session.as_ref().unwrap();
+        assert_eq!(session.context(), Some(&context));
+        assert_eq!(session.current_save_id.as_deref(), Some("cancel-save"));
+        assert_eq!(
+            session.dirty,
+            project_resource::ProjectDirtyState {
+                application: true,
+                ..Default::default()
+            }
+        );
+        assert_eq!(controller.resource_registry, registry);
+        assert_eq!(adapter.active, "saved");
+        assert_eq!(adapter.activations, 1);
+        assert_eq!(files.each_ref().map(|path| fs::read(path).unwrap()), before);
     }
 }
 
@@ -1070,14 +1205,24 @@ struct ProjectFolderDialogState {
     delete_folder_error: Option<String>,
 }
 
+/// The operation to resume after the shared unsaved-changes dialog.
+enum PendingDirtyAction {
+    Open(std::path::PathBuf),
+    Close,
+    Exit,
+}
+
 #[derive(Default)]
 struct ProjectUiState {
     message: Option<String>,
     new_project: Option<NewProjectDialogState>,
     folder_dialog: Option<ProjectFolderDialogState>,
-    pending_open: Option<(project::ProjectContext, project_open::ProjectOpenResult)>,
-    confirm_close: bool,
-    exit_after_close: bool,
+    pending_open: Option<(
+        project::ProjectContext,
+        project_open::ProjectOpenResult,
+        bool,
+    )>,
+    pending_dirty: Option<PendingDirtyAction>,
     show_about: bool,
     project_properties: Option<ProjectPropertiesDialogState>,
 }
@@ -1412,7 +1557,7 @@ impl FrameworkHost {
         self.project_ui.new_project.is_some()
             || self.project_ui.folder_dialog.is_some()
             || self.project_ui.pending_open.is_some()
-            || self.project_ui.confirm_close
+            || self.project_ui.pending_dirty.is_some()
             || self.project_ui.show_about
             || self.project_ui.project_properties.is_some()
             || self.project_ui.message.is_some()
@@ -1421,18 +1566,23 @@ impl FrameworkHost {
     fn handle_project_result(
         &mut self,
         result: project_controller::ProjectCommandResult,
-        open_context: Option<project::ProjectContext>,
+        open_context: Option<(project::ProjectContext, bool)>,
     ) {
         use project_controller::ProjectCommandResult;
         match result {
             ProjectCommandResult::Completed => self.project_ui.message = None,
             ProjectCommandResult::NeedsSaveLocation => self.project_save_as(),
             ProjectCommandResult::NeedsOpenDecision(result) => {
-                if let Some(context) = open_context {
-                    self.project_ui.pending_open = Some((context, result));
+                if let Some((context, confirmed_dirty)) = open_context {
+                    self.project_ui.pending_open = Some((context, result, confirmed_dirty));
                 }
             }
-            ProjectCommandResult::NeedsDirtyConfirmation => self.project_ui.confirm_close = true,
+            ProjectCommandResult::NeedsDirtyConfirmation => {
+                self.project_ui.pending_dirty = Some(match open_context {
+                    Some((context, _)) => PendingDirtyAction::Open(context.root().to_path_buf()),
+                    None => PendingDirtyAction::Close,
+                });
+            }
             ProjectCommandResult::Failed(error) => self.project_ui.message = Some(error),
         }
     }
@@ -1531,6 +1681,13 @@ impl FrameworkHost {
     }
 
     fn open_project_at(&mut self, root: std::path::PathBuf) {
+        self.open_project_at_confirmed(root, false);
+    }
+
+    /// Use the same Open path after the user approves discarding unsaved changes.
+    fn open_project_at_confirmed(&mut self, root: std::path::PathBuf, confirmed_dirty: bool) {
+        self.sync_unsaved_notifications();
+        self.project_ui.pending_open = None;
         let context = project::ProjectContext::new(root);
         let (Some(controller), Some(adapter)) = (
             self.project_controller.as_mut(),
@@ -1538,9 +1695,9 @@ impl FrameworkHost {
         ) else {
             return;
         };
-        let result = controller.open(context.clone(), adapter);
+        let result = controller.open(context.clone(), adapter, confirmed_dirty);
         let completed = matches!(result, project_controller::ProjectCommandResult::Completed);
-        self.handle_project_result(result, Some(context.clone()));
+        self.handle_project_result(result, Some((context.clone(), confirmed_dirty)));
         if completed {
             self.recent_projects.record(context.root().to_path_buf());
             self.save_recent_projects();
@@ -1745,6 +1902,7 @@ impl FrameworkHost {
 
     fn project_close(&mut self, confirmed: bool) {
         self.emit_project_event(project_event::ProjectEventKind::CloseRequested);
+        self.sync_unsaved_notifications();
         let Some(controller) = self.project_controller.as_mut() else {
             return;
         };
@@ -1844,13 +2002,13 @@ impl FrameworkHost {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
-        self.project_ui.exit_after_close = true;
         self.project_close(false);
-        if !self.project_ui.confirm_close
-            && self
-                .project_controller
-                .as_ref()
-                .is_none_or(|controller| !controller.is_open())
+        if self.project_ui.pending_dirty.is_some() {
+            self.project_ui.pending_dirty = Some(PendingDirtyAction::Exit);
+        } else if self
+            .project_controller
+            .as_ref()
+            .is_none_or(|controller| !controller.is_open())
         {
             self.application_events
                 .emit(application_event::ApplicationEvent::Closing);
@@ -2853,7 +3011,7 @@ impl FrameworkHost {
                 self.project_ui.new_project = None;
             }
         }
-        if self.project_ui.confirm_close {
+        if self.project_ui.pending_dirty.is_some() {
             egui::Window::new(localization::text("project.unsaved.title"))
                 .collapsible(false)
                 .resizable(false)
@@ -2864,18 +3022,28 @@ impl FrameworkHost {
                             .button(localization::text("project.unsaved.close"))
                             .clicked()
                         {
-                            self.project_ui.confirm_close = false;
-                            let exit = self.project_ui.exit_after_close;
-                            self.project_close(true);
-                            if exit {
-                                self.application_events
-                                    .emit(application_event::ApplicationEvent::Closing);
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                            match self.project_ui.pending_dirty.take() {
+                                Some(PendingDirtyAction::Open(root)) => {
+                                    self.open_project_at_confirmed(root, true);
+                                }
+                                Some(PendingDirtyAction::Close) => self.project_close(true),
+                                Some(PendingDirtyAction::Exit) => {
+                                    self.project_close(true);
+                                    if self
+                                        .project_controller
+                                        .as_ref()
+                                        .is_none_or(|c| !c.is_open())
+                                    {
+                                        self.application_events
+                                            .emit(application_event::ApplicationEvent::Closing);
+                                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                    }
+                                }
+                                None => {}
                             }
                         }
                         if ui.button(localization::text("common.cancel")).clicked() {
-                            self.project_ui.confirm_close = false;
-                            self.project_ui.exit_after_close = false;
+                            self.project_ui.pending_dirty = None;
                         }
                     });
                 });
@@ -2890,7 +3058,7 @@ impl FrameworkHost {
                         .project_ui
                         .pending_open
                         .as_ref()
-                        .is_some_and(|(_, result)| project_open::open_can_continue(result));
+                        .is_some_and(|(_, result, _)| project_open::open_can_continue(result));
                     ui.horizontal(|ui| {
                         if ui
                             .add_enabled(
@@ -2901,22 +3069,42 @@ impl FrameworkHost {
                             )
                             .clicked()
                             && self.project_controller.is_some()
-                            && let Some((context, result)) = self.project_ui.pending_open.take()
-                            && let Some(controller) = self.project_controller.as_mut()
+                            && let Some((context, result, confirmed_dirty)) =
+                                self.project_ui.pending_open.take()
                         {
-                            let outcome = controller.accept_open(context, result);
-                            let completed = matches!(
-                                outcome,
-                                project_controller::ProjectCommandResult::Completed
-                            );
-                            self.handle_project_result(outcome, None);
-                            if completed {
-                                self.restore_project_workspaces();
-                                self.emit_project_event(project_event::ProjectEventKind::Opened);
+                            self.sync_unsaved_notifications();
+                            if let (Some(controller), Some(adapter)) = (
+                                self.project_controller.as_mut(),
+                                self.project_adapter.as_deref_mut(),
+                            ) {
+                                let outcome = controller.accept_open(
+                                    context.clone(),
+                                    result,
+                                    adapter,
+                                    confirmed_dirty,
+                                );
+                                let completed = matches!(
+                                    outcome,
+                                    project_controller::ProjectCommandResult::Completed
+                                );
+                                self.handle_project_result(
+                                    outcome,
+                                    Some((context, confirmed_dirty)),
+                                );
+                                if completed {
+                                    self.record_current_project_in_history();
+                                    self.restore_project_workspaces();
+                                    self.emit_project_event(
+                                        project_event::ProjectEventKind::Opened,
+                                    );
+                                }
                             }
                         }
                         if ui.button(localization::text("common.cancel")).clicked() {
                             self.project_ui.pending_open = None;
+                            if let Some(controller) = self.project_controller.as_mut() {
+                                controller.discard_pending_open();
+                            }
                         }
                     });
                 });

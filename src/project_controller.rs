@@ -6,7 +6,7 @@ use crate::{
     project_adapter_erased::ErasedApplicationProjectAdapter,
     project_lifecycle::ProjectSession,
     project_open::{
-        FrameworkSettingsOpen, ProjectOpenResult, inspect_committed_generation, open_project,
+        FrameworkSettingsOpen, ProjectOpenResult, inspect_generation_paths, open_project,
         open_requires_user_decision, open_session,
     },
     project_resource::NewProjectStoragePolicy,
@@ -25,6 +25,13 @@ use crate::{
 use std::collections::BTreeMap;
 
 type GenerationApplicationSnapshot = Vec<(std::path::PathBuf, Vec<u8>)>;
+
+/// One-shot authorization for a candidate inspected by this controller.
+struct PendingOpen {
+    context: ProjectContext,
+    result: ProjectOpenResult,
+    generation: Option<(ProjectContext, GenerationApplicationSnapshot)>,
+}
 
 fn snapshot_generation_application(
     directory: &std::path::Path,
@@ -81,11 +88,7 @@ pub struct ProjectController {
     pub framework_settings: FrameworkSettings,
     pub resource_registry: ResourceRegistry,
     registry_refresh: Option<crate::project_panel_api::ProjectPanelRefreshHandle>,
-    pending_generation_open: Option<(
-        ProjectContext,
-        ProjectOpenResult,
-        GenerationApplicationSnapshot,
-    )>,
+    pending_open: Option<PendingOpen>,
 }
 
 impl ProjectController {
@@ -98,7 +101,7 @@ impl ProjectController {
             framework_settings: FrameworkSettings::default(),
             resource_registry: ResourceRegistry::default(),
             registry_refresh: None,
-            pending_generation_open: None,
+            pending_open: None,
         }
     }
 
@@ -111,6 +114,7 @@ impl ProjectController {
         root: Option<ProjectContext>,
         application: &mut dyn ErasedApplicationProjectAdapter,
     ) -> ProjectCommandResult {
+        self.pending_open = None;
         let name = name.into();
         let language = language.into();
         let session = match ProjectSession::new_project(policy, root) {
@@ -132,30 +136,44 @@ impl ProjectController {
         ProjectCommandResult::Completed
     }
 
+    /// Inspect and, if no decision is required, activate the candidate project.
+    /// confirmed_dirty permits replacement but never clears the existing Dirty state.
     pub fn open(
         &mut self,
         context: ProjectContext,
         application: &mut dyn ErasedApplicationProjectAdapter,
+        confirmed_dirty: bool,
     ) -> ProjectCommandResult {
-        self.pending_generation_open = None;
+        self.pending_open = None;
+        if self.has_unsaved_changes() && !confirmed_dirty {
+            return ProjectCommandResult::NeedsDirtyConfirmation;
+        }
         let storage_format = match detect_project_storage_format(&context) {
             Ok(format) => format,
             Err(error) => return ProjectCommandResult::Failed(format!("{error:?}")),
         };
-        let result = match storage_format {
-            ProjectStorageFormat::Legacy => {
-                open_project(&context, &self.application_id, application)
-            }
-            ProjectStorageFormat::Generation => {
-                match inspect_committed_generation(&context, &self.application_id, application) {
-                    Ok(Some(result)) => Ok(result),
-                    Ok(None) => {
-                        return ProjectCommandResult::Failed(
-                            "committed generation disappeared during Open".into(),
-                        );
-                    }
-                    Err(error) => Err(error),
+        // Resolve once so inspection and activation refer to the same generation.
+        let generation_paths = if storage_format == ProjectStorageFormat::Generation {
+            match crate::project_save_generation::resolve_validated_committed_paths(
+                &context,
+                &self.application_id,
+                |_| Ok(()),
+            ) {
+                Ok(Some(paths)) => Some(paths),
+                Ok(None) => {
+                    return ProjectCommandResult::Failed(
+                        "committed generation disappeared during Open".into(),
+                    );
                 }
+                Err(error) => return ProjectCommandResult::Failed(format!("{error:?}")),
+            }
+        } else {
+            None
+        };
+        let result = match &generation_paths {
+            None => open_project(&context, &self.application_id, application),
+            Some(paths) => {
+                inspect_generation_paths(&context, &self.application_id, application, paths)
             }
         };
         let result = match result {
@@ -177,50 +195,73 @@ impl ProjectController {
                 "generation application must be compatible and consistent".into(),
             );
         }
-        if storage_format == ProjectStorageFormat::Generation {
-            let paths = match crate::project_save_generation::resolve_validated_committed_paths(
-                &context,
-                &self.application_id,
-                |_| Ok(()),
-            ) {
-                Ok(Some(paths)) => paths,
-                Ok(None) => {
-                    return ProjectCommandResult::Failed(
-                        "committed generation disappeared during Open".into(),
-                    );
-                }
-                Err(error) => return ProjectCommandResult::Failed(format!("{error:?}")),
-            };
+        let generation = if let Some(paths) = generation_paths {
             let snapshot = match snapshot_generation_application(&paths.application_directory) {
                 Ok(snapshot) => snapshot,
                 Err(error) => return ProjectCommandResult::Failed(error),
             };
-            self.pending_generation_open = Some((context.clone(), result.clone(), snapshot));
-        }
+            let data_context = ProjectContext::new(
+                paths
+                    .project_file
+                    .parent()
+                    .expect("generation project has parent"),
+            );
+            Some((data_context, snapshot))
+        } else {
+            None
+        };
+        self.pending_open = Some(PendingOpen {
+            context: context.clone(),
+            result: result.clone(),
+            generation,
+        });
         if open_requires_user_decision(&result) {
             return ProjectCommandResult::NeedsOpenDecision(result);
         }
-        self.accept_open(context, result)
+        self.accept_open(context, result, application, confirmed_dirty)
     }
 
+    /// Discard the inspected candidate without affecting the active project.
+    pub(crate) fn discard_pending_open(&mut self) {
+        self.pending_open = None;
+    }
+
+    /// Activate an inspected candidate. All fallible Framework preparation
+    /// precedes Application activation; failure leaves active state unchanged.
     pub fn accept_open(
         &mut self,
         context: ProjectContext,
         result: ProjectOpenResult,
+        application: &mut dyn ErasedApplicationProjectAdapter,
+        confirmed_dirty: bool,
     ) -> ProjectCommandResult {
         // Consume the one-shot authorization even if validation below fails.
-        let pending_generation = self.pending_generation_open.take();
-        // accept_open is public: callers must not bypass generation validation
-        // by supplying a fabricated or stale ProjectOpenResult.
-        match detect_project_storage_format(&context) {
-            Ok(ProjectStorageFormat::Legacy) => {}
-            Ok(ProjectStorageFormat::Generation) => {
-                if !matches!(pending_generation, Some((ref authorized_context, ref authorized_result, _)) if *authorized_context == context && *authorized_result == result)
-                {
+        let pending = self.pending_open.take();
+        if self.has_unsaved_changes() && !confirmed_dirty {
+            return ProjectCommandResult::NeedsDirtyConfirmation;
+        }
+        let Some(pending) = pending else {
+            return ProjectCommandResult::Failed("Open requires controller inspection".into());
+        };
+        if pending.context != context || pending.result != result {
+            return ProjectCommandResult::Failed("Open candidate does not match inspection".into());
+        }
+        let data_context = match (detect_project_storage_format(&context), pending.generation) {
+            (Ok(ProjectStorageFormat::Legacy), None) => {
+                let current = std::fs::read_to_string(context.project_file_path())
+                    .ok()
+                    .and_then(|text| ProjectFile::from_toml(&text, &self.application_id).ok());
+                if current.as_ref() != Some(&result.project_file) {
                     return ProjectCommandResult::Failed(
-                        "generation Open requires a matching controller inspection".into(),
+                        "project metadata changed or became unreadable since inspection".into(),
                     );
                 }
+                context.clone()
+            }
+            (
+                Ok(ProjectStorageFormat::Generation),
+                Some((expected_context, expected_application)),
+            ) => {
                 use crate::project_save_generation::resolve_validated_committed_paths;
                 let paths =
                     match resolve_validated_committed_paths(&context, &self.application_id, |_| {
@@ -234,10 +275,17 @@ impl ProjectController {
                         }
                         Err(error) => return ProjectCommandResult::Failed(format!("{error:?}")),
                     };
-                let expected_application = match pending_generation {
-                    Some((_, _, snapshot)) => snapshot,
-                    None => unreachable!("generation authorization checked above"),
-                };
+                let data_context = ProjectContext::new(
+                    paths
+                        .project_file
+                        .parent()
+                        .expect("generation project has parent"),
+                );
+                if data_context != expected_context {
+                    return ProjectCommandResult::Failed(
+                        "committed generation changed since inspection".into(),
+                    );
+                }
                 match snapshot_generation_application(&paths.application_directory) {
                     Ok(current) if current == expected_application => {}
                     Ok(_) => {
@@ -284,10 +332,12 @@ impl ProjectController {
                         "generation Open result does not match a clean committed snapshot".into(),
                     );
                 }
+                data_context
             }
-            Err(error) => return ProjectCommandResult::Failed(format!("{error:?}")),
-        }
-        let session = match open_session(context, &result) {
+            (Err(error), _) => return ProjectCommandResult::Failed(format!("{error:?}")),
+            _ => return ProjectCommandResult::Failed("project storage format changed".into()),
+        };
+        let session = match open_session(context.clone(), &result) {
             Ok(session) => session,
             Err(error) => return ProjectCommandResult::Failed(format!("{error:?}")),
         };
@@ -299,6 +349,13 @@ impl ProjectController {
             Ok(registry) => registry,
             Err(error) => return ProjectCommandResult::Failed(format!("{error:?}")),
         };
+        if let Err(error) = application.open_project_data(
+            &context,
+            &data_context,
+            result.project_file.application.data_version.as_deref(),
+        ) {
+            return ProjectCommandResult::Failed(error);
+        }
         self.framework_settings = settings;
         self.resource_registry = registry;
         self.project_file = Some(result.project_file);
@@ -629,16 +686,11 @@ impl ProjectController {
     }
 
     pub fn close(&mut self, confirmed_dirty: bool) -> ProjectCommandResult {
-        if self
-            .session
-            .as_ref()
-            .is_some_and(|session| session.dirty.is_dirty())
-            && !confirmed_dirty
-        {
+        if self.has_unsaved_changes() && !confirmed_dirty {
             return ProjectCommandResult::NeedsDirtyConfirmation;
         }
         self.session = None;
-        self.pending_generation_open = None;
+        self.pending_open = None;
         self.project_file = None;
         self.framework_settings = FrameworkSettings::default();
         self.resource_registry = ResourceRegistry::default();
