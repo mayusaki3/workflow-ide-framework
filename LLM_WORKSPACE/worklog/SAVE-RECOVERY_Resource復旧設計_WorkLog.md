@@ -475,6 +475,13 @@
 - Root復元操作 PASS：Project-Aへ名前を戻しRootExists=True、OfflineExists=False。復元後の画面でProject-A *、dirty-A、metadata説明dirty-meta-A、AのRegistry ID表示、Open success/attempt=1/1、Fail Open=OFFを確認。保存を伴わない物理復元と旧編集表示の保持であり、Root異常通知のFAILを解消したものではない。復元後のRegistry実読取・保存ファイルSHA-256の再確認は後続試行で実施する。
 - アクセス不能の独立試行は未実施。Watcher個体・session・owner別Dirtyの直接観測は未実施。SR-UI-03-02全体、IT-SPEC-001全体は未合格。Root異常通知の修正は未着手。次工程はSR-UI-03-03の同一Root／別Root Open取消の通常操作検証。製品コード・テスト仕様未変更、単体テスト100%条件未達、develop未マージ。
 
+## SR-UI-03 Windows実機検証・Open取消と確定失敗（2026-12-29）
+
+- 対象commit/実行ログ/通常保存の比較基準は前項と同じ。SR-UI-03-03-A/B（同一Root/別RootのDirty確認取消）では、取消後の画面で旧Project-A、dirty-A、Dirty表示、Open success/attempt=1/1、AのRegistry ID表示とresources/registered.txtを保持。ログはEDIT payload=dirty-Aの後にAのRegistry実読取2回があり、id_lookup_matches=true、Projectスコープ参照registered.txt。新規OPEN_ATTEMPT/OPEN_SUCCESS/Openedなし。全8ファイルSHA-256比較PASS。画面・イベント・保存内容の観測範囲PASS。metadata dirty-meta-Aは後続04-A/Bの画面で保持を確認（03各取消直後のプロパティ画面は未提示）。
+- SR-UI-03-04-A/B（同一Root/別RootのOpen確定失敗）：Fail Open=ONで破棄承認。試行2はProject-A、試行3はProject-Bで、両方ともold_payload=dirty-A、OPEN_FAILED injected。各試行の画面でプロジェクトエラー「SR-UI-03 injected activation failure」を確認し、旧Project-A、dirty-A、dirty-meta-A、Dirty表示、AのRegistry ID表示、registered.txtを保持。Open success/attemptは順に1/2、1/3。失敗後の新規OPEN_SUCCESS/Openedなし。後続Registry実読取2回はAのID/参照一致（id_lookup_matches=true）。A/B全8ファイルSHA-256比較PASS。実機観測範囲PASS。
+- Root復元後のRegistry実読取と保存内容不変も上記で確認。Root消失時分類・通知のFAILは継続。アクセス不能、内部Session・Watcher個体の同一性、owner別Dirtyは未確認。03/04の全内部条件およびIT-SPEC-001全体のPASSとはしない。
+- 次工程：SR-UI-03-05、Fail OpenをOFFにしDirtyなAを同一Root Open、確定成功/header状態・保存内容を検証する。製品コード・テスト仕様未変更、単体テスト100%条件未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
