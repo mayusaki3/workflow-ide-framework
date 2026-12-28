@@ -72,11 +72,24 @@ IT-SPEC-001/001-02・001-04のうち、Root正常時の同一Root Openに対す�
 | SR-UI-03-06 | 001-04/05 | A→BのOpen成立後、AおよびBのresourcesに別々の一時検証ファイルを外部から作成・削除。同一Root再Open後のAでも変更通知を検証する。 | Bのpayload=saved-B、Bの登録内容・Root、Opened増分1。新Rootの変更がPanelに反映され、旧Rootの内容・通知・検証結果が新セッションへ混入しない。保存内容不変。 |
 | SR-UI-03-07 | 001-06 | AをDirtyにしてClose取消、別試行でClose承認。Aを再度開いてDirtyにし、終了取消と終了承認を個別試行。 | 取消時は旧状態を維持しClosed／Closingなし。承認時のみ既存Close／終了契約成立。Close／終了の確定Open呼出増分0。 |
 
+SR-UI-03-07の再検証（OS終了要求の共通化）。通常保存のAを使用し、各試行開始前に保存基準を確認する。終了する試行は新しい実行ログを用いて起動し直し、各試行のOpenカウンタは絶対値ではなく開始時からの差分で判定する。修正前のSR-UI-03ログと比較基準を上書きしない。
+
+| 検証番号 | 操作 | 合格条件 |
+|---|---|---|
+| SR-UI-03-07-A/B | 既存Close取消／承認を個別に再試験 | 取消時は旧Project/編集/Dirty/Registry維持、Closedなし。承認時のみClosed 1回、Panel/Registryの旧内容解除、Applicationは起動継続。 |
+| SR-UI-03-07-C | AをDirtyにしてタイトルの*を確認し、rootウィンドウの×で終了を要求。確認待ちにもう一度×、次いで取消。再度×を押し再確認、取消。 | 初回から確認画面が表示され起動継続。重複要求でApplication CloseRequested増分0。取消時は旧A/dirty-A/dirty-meta-A/Dirty/Registry維持、Closed/Closingなし。再要求は新規としてCloseRequested 1回、再確認可能。 |
+| SR-UI-03-07-D | DirtyなAの×終了要求に破棄承認。 | Application CloseRequested 1回、Project Closed 1回、その後Application Closing 1回、実プロセス終了。追加の確認やEventなし。 |
+| SR-UI-03-07-E | ファイルメニュー終了とAlt+F4を別試行で要求。各経路のDirty取消および破棄承認を個別評価。 | C/Dと同じ終了契約。OS要求とキーボード処理の重複による追加Eventや再確認なし。 |
+| SR-UI-03-07-F | CleanなAで×、Projectなしで×を別試行。 | 未保存確認なしで終了。Application CloseRequested/Closing各1回。Projectがある場合のみ、Closingより前にClosed 1回。 |
+| SR-UI-03-07-G | AのOpen/Close Dirty確認待ちまたはOpen判断待ちで×（各条件を別試行、判断待ち再現には既存の対応fixtureを使用）。 | 終了せず既存判断を置換しない。既存判断の完了後に改めて終了可能。未再現条件は未実施と記録。 |
+
+全試行でClose／終了要求から確定までのOPEN_ATTEMPT増分0、意図しないSAVEなし、A/B保存ファイルSHA-256不変を確認する。07-C/Dの終了経路は修正前に07-CのFAILが実機で確認されているため再検証必須。ProjectEvent::CloseRequestedの既存契約は変更しない。内部Watcher個体、各ownerのDirtyは直接観測できた場合のみ合格とする。
+
 観測上の制約：外部のRoot状態は操作の成立証拠でありFrameworkの異常通知の代替ではない。ProviderはDirectoryノードを固定して返すだけとし、外部変更時の強制refresh、独自Root監視、判定補完は行わない。失敗・取消時のWatcher同一性、成功時のWatcher再構築／旧通知停止、3 ownerそれぞれのDirty、Opened時のFramework session等は既存デバッガ等で直接観測可能な場合にのみPASSとする。公開APIで観測できない項目は観測不能と記録し、表示や総Dirtyのみから推測しない。異常状態を再現できない試行は未実施とする。アクセス権限変更は隔離検証Projectのみを対象とし、アクセス復旧手順の確立前に実施しない。
 
-実行方法：検証worktreeから `cargo run --example verify_save_recovery`。Verifyメニューの `saved-A`／`saved-B`／`dirty-A` はpayload編集、`Toggle Open failure` は確定失敗注入、`Register resource` は既存RegistryAccessで明示登録、`Inspect registry` は読取確認である。新規保存時のpayloadはinitialなので、各Projectの初回作成後、所定のsaved値を選び、外部からresources/registered.txtを作成し、明示登録して通常保存してから基準値を取得する。Projectスコープ参照はresourcesからの相対パスregistered.txtである。標準出力のSR-UI-03行にOPEN_ATTEMPT／OPEN_SUCCESS／OPEN_FAILED、PROJECT_EVENT／APPLICATION_EVENT、REGISTRY、PANEL_REQUESTを記録する。PANEL_REQUESTはProvider呼出回数でありWatcher callback回数ではない。RegistryはOpenイベントの次のUI更新で読取を行うため、Opened通知瞬間のRegistry観測の代替ではない。初回ソース登録後のCI・実画面は未確認。
+実行方法：検証worktreeから `cargo run --example verify_save_recovery`。Verifyメニューの `saved-A`／`saved-B`／`dirty-A` はpayload編集、`Toggle Open failure` は確定失敗注入、`Register resource` は既存RegistryAccessで明示登録、`Inspect registry` は読取確認である。新規保存時のpayloadはinitialなので、各Projectの初回作成後、所定のsaved値を選び、外部からresources/registered.txtを作成し、明示登録して通常保存してから基準値を取得する。Projectスコープ参照はresourcesからの相対パスregistered.txtである。標準出力のSR-UI-03行にOPEN_ATTEMPT／OPEN_SUCCESS／OPEN_FAILED、PROJECT_EVENT／APPLICATION_EVENT、REGISTRY、PANEL_REQUESTを記録する。PANEL_REQUESTはProvider呼出回数でありWatcher callback回数ではない。RegistryはOpenイベントの次のUI更新で読取を行うため、Opened通知瞬間のRegistry観測の代替ではない。初回ソース登録後のCI・実機結果はWorkLogを参照する。
 
-この段階では通常保存・即時Openの検証に限定する。保存世代方式、互換性／整合性判断待ちの取消と成立、Framework候補構築失敗、Framework設定の独立Dirty等は元の結合テスト手順に残す。SR-UI-03の結果だけでIT-SPEC-001全体をPASSとしない。現時点では全件未実施。
+この段階では通常保存・即時Openの検証に限定する。保存世代方式、互換性／整合性判断待ちの取消と成立、Framework候補構築失敗、Framework設定の独立Dirty等は元の結合テスト手順に残す。SR-UI-03の結果だけでIT-SPEC-001全体をPASSとしない。修正後の再試験は未実施。修正前の実機結果はWorkLogを参照する。
 
 既存部品テストの再利用：`tests/project_directory_watcher.rs`（通知、drop後通知停止、監視対象識別）、`tests/project_panel_hybrid.rs` の `pp_hyb_012_project_lifecycle_drops_stale_notifications`、`tests/registry_lifecycle_integration.rs` の REG-LIFE-001／007、`tests/resource_state.rs` のRoot状態分離。これらは部品境界の回帰確認であり、上記host結合手順の代替ではない。
 

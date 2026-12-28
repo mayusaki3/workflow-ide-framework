@@ -97,6 +97,19 @@ Event は通知であり、Consumer が Kairi の終了判定を上書きする 
 
 eframe lifecycle 上、厳密な発火位置は実装時に Reference へ記録する。
 
+### 終了要求の共通化（ネイティブウィンドウ）
+
+基本仕様 §2.6、§2.10、§2.15の実装として、ファイルメニューの終了、Alt+F4およびOSからのroot viewportの終了要求（ウィンドウの×等）を、FrameworkHost内の既存 `request_exit()` に統合する。Consumerの公開API、通知型、Dirty判定条件、確認画面は変更しない。対象はApplicationのroot viewportの正常な終了要求であり、浮動Panel等の個別ウィンドウを閉じる操作、OSによる強制終了・電源断は対象外とする。
+
+- OSからの未許可の終了要求は、eframeが終了を実行する前に捕捉し `ViewportCommand::CancelClose` で保留する。既存の終了処理へ委譲する前に未保存通知を同期する。メニュー／ショートカットも同じ入口で同期する。GUIの描画に依存せず終了要求を受信可能なhost処理位置を選び、egui/eframeの固定version 0.34.3のAPIと動作を実装前に確認する。
+- Projectなし、またはCleanなProjectの場合は確認なしで既存Close処理（Projectが存在する場合のみ）を完了し、終了を確定する。Dirty Projectの場合は既存 `project_close(false)` と `PendingDirtyAction::Exit` により確認待ちとする。破棄承認時は既存 `project_close(true)` を実行し、ProjectのClose成立後だけ終了を確定する。暗黙のSave/Openを行わない。
+- PendingDirtyAction::Exitの確認待ち中の重複終了要求（同一frameにOSとAlt+F4が届く場合を含む）は、同じ要求として扱い、ダイアログ・終了処理・Application CloseRequestedの重複を発生させない。別のOpen/CloseのDirty確認またはOpen判断待ちが既に存在する場合は、既存の判断待ちを上書きせずその終了要求を受理せず取り消し、利用者が既存判断を完了してから改めて終了要求できるものとする。
+- 終了確定時はhost内部に許可済み状態を設定し、`ApplicationEvent::Closing` と `ViewportCommand::Close` をそれぞれ1回だけ発行する。確定済みCloseに起因するroot viewport終了要求は再度の取消・確認・Event発行を行わず通過させる。既存PendingDirtyAction::Exitで確認待ちを表し、追加する状態は許可済み識別に必要な最小限とする。新しい復旧機構・タイマー・公開APIは不要。
+- 確認取消は既存PendingDirtyActionを解除し、終了未許可の状態に戻す。旧Project/session/Registry/Watcher、全ownerのDirty、編集内容、保存ファイルを保持する。次の終了要求は新規要求として受理可能。終了未確定時にClosingを通知しない。
+- Event順序は、受理した1回の終了要求につきApplication CloseRequested 1回、Projectがある場合は既存Project Close契約、Close成立時のProject Closed 1回、その後Application Closing 1回とする。取消時にはProject ClosedおよびApplication Closingを通知しない。既存ProjectEvent::CloseRequestedは確認前および承認後のClose処理で通知され得るため、その仕様・発行箇所は本修正では変更しない。
+
+関連：[Application-level Public I/F テスト仕様](../04_テスト仕様/02_Application_Public_IF_テスト仕様.md) APP-EXIT-UT、[SAVE-RECOVERY 結合テスト仕様](../04_テスト仕様/SAVE-RECOVERY_結合テスト仕様.md) SR-UI-03-07。
+
 ## 5. Project lifecycle Event
 
 初期 Event は次とする。

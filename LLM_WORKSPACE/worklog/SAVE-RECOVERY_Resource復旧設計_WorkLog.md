@@ -498,6 +498,13 @@
 - ソース照合：該当commitのexamples/verify_save_recovery.rs 286〜293行ではpayload変更時にunsaved.mark_unsaved()を呼んだ後EDITログを出す。src/lib.rs 1992〜2017行の既存request_exitはApplicationEvent::CloseRequested、project_close(false)、PendingDirtyAction::Exit、Closing/ViewportCommand::Closeの経路を備える。3014〜3049行に既存Dirty確認と承認/取消。1964〜1971行と2334行はrequest_exitを呼ぶが、3228行以降のFrameworkHostのeframe::App実装にはネイティブclose_requestedの取込やCancelClose送信がない。最新feature/open-commit-dirtyのsrc/lib.rsも同一blob 00727b5359e3d13d4f88b2bc5b5e17c8762774a0。OS終了要求がFrameworkの共通終了経路を経ない実装欠落とログが整合する。終了直前の内部Dirty値は直接観測していない。
 - 修正候補（未承認）：ネイティブ終了要求を許可前に捕捉し既存request_exit/Dirty確認へ委譲し、承認済み終了と未承認要求を区別して再入・重複イベントを防ぐ。専用の別確認ダイアログや公開APIを追加しない。既存メニュー終了は実機未確認。SR-UI-03-07-Dは保留し、修正設計・テスト仕様は別工程で承認後に確定。Root消失時異常通知FAILも継続、アクセス不能試行・内部状態は未確認。製品コード・テスト仕様未変更、単体テスト100%条件未達、develop未マージ。
 
+## OS終了要求の修正方針承認・設計とテスト仕様（2026-12-29）
+
+- 利用者A案承認：root viewportのOS終了要求を既存request_exit/共通Dirty確認へ統合する。基本仕様のApplication lifecycleとDirty確認契約は変更しない。公開API・独自確認画面・復旧機構は追加しない。
+- Application-level Public I/F 設計 §4に終了要求の共通化を追加。既存PendingDirtyAction::Exitを確認待ちに利用し、終了許可済みの識別だけを最小限追加する方針。受理した1回の終了要求に対するApplication Event/Close指示の重複、許可済みOS要求の再取消を防ぐ。既存ProjectEvent::CloseRequested契約は変更しない。別のOpen/Close判断待ちを上書きせず、判断完了後に再要求する方針とした（設計レビュー対象）。eframe/egui 0.34.3の具体的なhook/API動作は実装前照合対象。
+- Application-level Public I/F テスト仕様にAPP-EXIT-UT-01〜08を追加（OS要求判定、Projectなし/Clean、owner別Dirty/未同期通知、取消/再要求、承認、重複、許可済み経路、別判断待ち）。SAVE-RECOVERY結合テスト仕様にSR-UI-03-07-A〜Gの再試験、メニュー/Alt+F4も含む経路別検証、ファイル不変性とEvent回数を追加。既存条件を緩和しない。
+- 設計・テスト仕様のみ更新。番号付き自動テストコードは未作成、製品コード未変更、実機再検証未実施。次工程は設計/テスト仕様確認後の自動テストコード作成と失敗確認、その後に実装。Root異常通知FAIL等は別の未解決事項として維持。単体テスト100%条件未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
