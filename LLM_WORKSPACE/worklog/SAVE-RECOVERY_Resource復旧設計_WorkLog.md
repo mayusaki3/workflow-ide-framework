@@ -466,6 +466,15 @@
 - coverage run 51898745698成功、370件PASS。raw全体line 51.71%、region 48.77%、function 52.96%、branch未計測。単体テスト100%条件は未達。
 - 次工程：Windowsの独立worktree SR-UI-03/sourceを該当commitに固定し、cargo run --example verify_save_recoveryで起動。SR-UI-01/02の成果を変更しない。標準出力を検証ルートに記録する。製品コード・テスト仕様未変更、develop未マージ。
 
+## SR-UI-03 Windows実機検証・通常監視とRoot消失／復元（2026-12-29）
+
+- 対象は検証worktree SR-UI-03/source のcommit 863ae08cbeca03bae83997c9249134f338b57e7d、verify_save_recovery。PC再起動後に同じ検証環境で再開。利用者提供ログは `SR-UI-03/run-20261228-233222.log`。
+- A/Bの通常保存後のpayloadはsaved-A/saved-B、Registry IDはそれぞれresource-18f5719eb06825e4-1、resource-18f5730ab8e88098-2。両方のProjectスコープ参照はregistered.txt。各Projectの4ファイル（project.toml、application/payload.txt、framework/framework_settings.toml、resources/registered.txt）を保存後のSHA-256比較対象とした。
+- SR-UI-03-01 PASS（実機観測範囲）：BからAをOpen、OPEN_ATTEMPT/OPEN_SUCCESS各1回、Opened時payload=saved-A、後続Registry読取でAのID/参照一致。外部からAのresources/watch-test.txtを作成・削除し、両方のPanel反映を画面で確認。既存登録・payload・Dirtyなしの状態を保持。A/Bの全8ファイルSHA-256比較PASS。Provider呼出回数はWatcher callback回数の直接観測ではない。
+- SR-UI-03-02 Root消失試行 FAIL（異常分類・通知）：Aのpayload=dirty-A、metadata説明=dirty-meta-Aに編集、未保存のままRootをProject-A.root-offlineへ名前変更。OS側RootExists=False、OfflineExists=True。画面に旧A・dirty-A・Dirty・Registry ID・registered.txtが残る。提示されたログ抽出にはEDIT payload=dirty-A以降のRoot異常分類／通知やPanel更新要求がなく、消失時の利用者向け異常通知を確認できない。OS通知の有無と製品内部の原因は未特定。提示されたSR-UI-03イベント列に消失によるClosed/Openedなし。
+- Root復元操作 PASS：Project-Aへ名前を戻しRootExists=True、OfflineExists=False。復元後の画面でProject-A *、dirty-A、metadata説明dirty-meta-A、AのRegistry ID表示、Open success/attempt=1/1、Fail Open=OFFを確認。保存を伴わない物理復元と旧編集表示の保持であり、Root異常通知のFAILを解消したものではない。復元後のRegistry実読取・保存ファイルSHA-256の再確認は後続試行で実施する。
+- アクセス不能の独立試行は未実施。Watcher個体・session・owner別Dirtyの直接観測は未実施。SR-UI-03-02全体、IT-SPEC-001全体は未合格。Root異常通知の修正は未着手。次工程はSR-UI-03-03の同一Root／別Root Open取消の通常操作検証。製品コード・テスト仕様未変更、単体テスト100%条件未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
