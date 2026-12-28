@@ -490,6 +490,14 @@
 - A/Bの全8保存ファイルSHA-256比較PASS。通常Openだけで保存済みApplication/metadata/Registry状態と監視動作への復帰、別Root切替を実機で確認。ただしProvider要求の対象Rootと表示の観測は、旧Watcherの通知停止・個体破棄／新規構築、旧検証結果の競合隔離、Opened瞬間のRegistry/sessionを直接証明しない。これらの内部条件は未確認。
 - Root消失時異常通知FAIL、アクセス不能試行未実施、owner別Dirty未確認は継続。次工程はSR-UI-03-07（Close／終了の取消と承認）。製品コード・テスト仕様未変更、単体テスト100%条件未達、IT-SPEC-001全体未合格、develop未マージ。
 
+## SR-UI-03 Windows実機検証・CloseとOS終了要求（2026-12-29）
+
+- 対象commit 863ae08cbeca03bae83997c9249134f338b57e7d、前項の継続試行。SR-UI-03-07-A（Close取消）：AのOpen試行6成功、open=4/6。dirty-A、dirty-meta-A、Dirty表示、AのRegistry ID、registered.txtの保持と未保存確認画面を利用者提供画面で確認。取消後にProjectを維持。画面上PASS。
+- SR-UI-03-07-B（Close承認）：Project名/Dirty表示消失、Registry表示「-」、Panel空、Application起動維持、open=4/6。ログにはCloseRequested合計3件とClosed 1件（root=None、open=4/6）があり、取消/承認操作との各要求の厳密な対応は未確定。検証Applicationのpayload表示dirty-AはClose後も残るが、次のOpenでsaved-Aへ復帰。画面・Closedの観測範囲PASS。07の保存ファイル最終SHA-256比較は未実施。
+- SR-UI-03-07-C FAIL（OS終了要求経路）：AへのOpen試行7成功（open=5/7、saved-A）、Registry読取一致、EDIT payload=dirty-A後にウィンドウ右上の×で終了。利用者は未保存確認画面が一切なかったと回答、終了直前タイトルの*は未確認。ログには eframe::native::wgpu_integration Received WindowEvent::CloseRequested、eframe::native::epi_integration Closing root viewport (ViewportCommand::CancelClose was not sent)、LoopExiting、eframe window closed。EDIT以降のSR-UI-03 APPLICATION_EVENT/PROJECT_EVENT/保存ログなし。
+- ソース照合：該当commitのexamples/verify_save_recovery.rs 286〜293行ではpayload変更時にunsaved.mark_unsaved()を呼んだ後EDITログを出す。src/lib.rs 1992〜2017行の既存request_exitはApplicationEvent::CloseRequested、project_close(false)、PendingDirtyAction::Exit、Closing/ViewportCommand::Closeの経路を備える。3014〜3049行に既存Dirty確認と承認/取消。1964〜1971行と2334行はrequest_exitを呼ぶが、3228行以降のFrameworkHostのeframe::App実装にはネイティブclose_requestedの取込やCancelClose送信がない。最新feature/open-commit-dirtyのsrc/lib.rsも同一blob 00727b5359e3d13d4f88b2bc5b5e17c8762774a0。OS終了要求がFrameworkの共通終了経路を経ない実装欠落とログが整合する。終了直前の内部Dirty値は直接観測していない。
+- 修正候補（未承認）：ネイティブ終了要求を許可前に捕捉し既存request_exit/Dirty確認へ委譲し、承認済み終了と未承認要求を区別して再入・重複イベントを防ぐ。専用の別確認ダイアログや公開APIを追加しない。既存メニュー終了は実機未確認。SR-UI-03-07-Dは保留し、修正設計・テスト仕様は別工程で承認後に確定。Root消失時異常通知FAILも継続、アクセス不能試行・内部状態は未確認。製品コード・テスト仕様未変更、単体テスト100%条件未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
