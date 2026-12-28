@@ -61,6 +61,8 @@ Kairi 機能仕様 第2章 Application / Project のうち、Menu / Command、St
 
 Application CloseRequested／Closingの重複検証はApplication終了要求ごとに行う。既存ProjectEvent::CloseRequestedの発行契約は変更しない。変更した判定・遷移の全分岐および既存回帰を自動テストし、単体テストカバレッジ100%の条件を維持する。OSイベント受信、確認UI、Window終了、ファイル不変性の結合検証はSR-UI-03-07の再試験で行う。
 
+テストコード対応：`src/application_exit_tests.rs` の `app_exit_ut_01_*`〜`app_exit_ut_08_*`（crate内部の `#[cfg(test)]` module）。egui 0.34.3のRawInput/ViewportEventとeframeのテストFrameを使用し、実際のFrameworkHost::App::logic、request_exit、project_shortcuts、既存project_dialogsを呼び出す。CancelClose/Closeのroot viewport command列、Application/Project Event列、Controller状態を確認する。未保存通知と3 owner Dirtyを独立に設定し、Close/Exit経路でのAdapter inspect/open/saveは呼出時に失敗するfixtureとする。確認・取消ボタンは既存UIの描画を用いてeguiへのポインタ入力で操作する。保存先の識別はメモリ上のProjectContextとして設定し、OSファイル、実Watcher、ネイティブウィンドウは生成しない。保存内容のSHA-256と実Watcher/OSイベントは結合テストで検証する。
+
 ## Project Event
 
 | ID | 条件 | 期待結果 |

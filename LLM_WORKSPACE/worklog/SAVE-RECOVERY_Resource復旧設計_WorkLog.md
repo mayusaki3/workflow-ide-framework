@@ -505,6 +505,13 @@
 - Application-level Public I/F テスト仕様にAPP-EXIT-UT-01〜08を追加（OS要求判定、Projectなし/Clean、owner別Dirty/未同期通知、取消/再要求、承認、重複、許可済み経路、別判断待ち）。SAVE-RECOVERY結合テスト仕様にSR-UI-03-07-A〜Gの再試験、メニュー/Alt+F4も含む経路別検証、ファイル不変性とEvent回数を追加。既存条件を緩和しない。
 - 設計・テスト仕様のみ更新。番号付き自動テストコードは未作成、製品コード未変更、実機再検証未実施。次工程は設計/テスト仕様確認後の自動テストコード作成と失敗確認、その後に実装。Root異常通知FAIL等は別の未解決事項として維持。単体テスト100%条件未達、develop未マージ。
 
+## APP-EXIT-UT 自動テストコード先行作成（2026-12-29）
+
+- 利用者OKによりA案の設計/テスト仕様を確認。製品実装の前にAPP-EXIT-UT-01〜08を `src/application_exit_tests.rs` に作成し、lib.rsにcfg(test) module宣言のみ追加。既存製品ビルド経路、公開API、既存終了処理は未変更。
+- 固定versionの根拠：emilk/egui tag 0.34.3、crates/eframe/src/epi.rs（App::logic、Frame::_new_kittest）、crates/eframe/src/native/epi_integration.rs（rootのclose_requestedをApp::logic/UI後のCancelCloseで判定）、crates/egui/src/data/input.rs（ViewportEvent::Close）。App::logicはUIを描画しない場合にも呼ばれるため、次の製品実装ではroot終了要求の取り込みに使用予定。
+- テストは実際のFrameworkHost、Controller、EventDispatcherを使用するheadless fixtureで、人工的なviewport inputをApp::logicへ与え、既存request_exit/Alt+F4/Dirty UIとcommand・event・状態を検証する。候補Open判断待ちはUI状態を設定し、実際のOSウィンドウや保存ファイルは生成しない。OS終了・実Watcher・保存内容不変性はSR-UI-03-07の再実機試験で確認する。既存Project CloseRequested契約は変更しない。
+- 現環境にcargo/rustc/rustfmtなし。固定version APIと既存ソースの静的照合まで実施、自動テストのコンパイル・fmt・実行は未確認。PR CIで修正前の回帰テストの失敗（RED）を確認後、製品コードを修正する。100%条件未達、Root消失通知FAILは別課題、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
