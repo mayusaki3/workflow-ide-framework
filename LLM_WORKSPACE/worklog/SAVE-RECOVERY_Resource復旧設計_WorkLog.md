@@ -482,6 +482,14 @@
 - Root復元後のRegistry実読取と保存内容不変も上記で確認。Root消失時分類・通知のFAILは継続。アクセス不能、内部Session・Watcher個体の同一性、owner別Dirtyは未確認。03/04の全内部条件およびIT-SPEC-001全体のPASSとはしない。
 - 次工程：SR-UI-03-05、Fail OpenをOFFにしDirtyなAを同一Root Open、確定成功/header状態・保存内容を検証する。製品コード・テスト仕様未変更、単体テスト100%条件未達、develop未マージ。
 
+## SR-UI-03 Windows実機検証・正常Openと監視対象切替（2026-12-29）
+
+- 対象commit、実行ログ、通常保存の比較基準は前項と同じ。SR-UI-03-05（同一Rootの正常Open）：Fail Open=OFF、DirtyなAを通常Openし破棄承認。OPEN_ATTEMPT count=4、old_payload=dirty-A、OPEN_SUCCESS count=2、Opened 1回（Project-A、payload=saved-A、open=2/4）。画面でmetadata saved-meta-A、Dirtyなし、AのRegistry ID、registered.txtを確認。後続Registry読取はAのID/参照一致（id_lookup_matches=true）。実機観測範囲PASS。
+- SR-UI-03-06-A：同一Root再Open後、外部からAのresources/watch-reopen-A.txtを作成・削除。画面で両方の自動反映を確認。saved-A、Dirtyなし、AのRegistry ID表示、open=2/4を保持。再Open後のPANEL_REQUEST count=21〜25は全てA。実機観測範囲PASS。
+- SR-UI-03-06-B/C：AからBを正常Open。OPEN_ATTEMPT count=5、old_payload=saved-A、OPEN_SUCCESS count=3、Opened 1回（Project-B、payload=saved-B、open=3/5）。画面でmetadata saved-meta-B、Dirtyなし、BのRegistry ID、registered.txtを確認。後続Registry実読取2回はBのID/参照一致（id_lookup_matches=true）。旧Aにwatch-old-A.txtを作成してもBの画面に混入せず、Bにwatch-new-B.txtを作成・削除すると画面に自動反映。両検証ファイル削除後もsaved-B、Dirtyなし、BのRegistry ID表示、open=3/5を保持。B切替後のPANEL_REQUEST count=26〜30は全てB。実機観測範囲PASS。
+- A/Bの全8保存ファイルSHA-256比較PASS。通常Openだけで保存済みApplication/metadata/Registry状態と監視動作への復帰、別Root切替を実機で確認。ただしProvider要求の対象Rootと表示の観測は、旧Watcherの通知停止・個体破棄／新規構築、旧検証結果の競合隔離、Opened瞬間のRegistry/sessionを直接証明しない。これらの内部条件は未確認。
+- Root消失時異常通知FAIL、アクセス不能試行未実施、owner別Dirty未確認は継続。次工程はSR-UI-03-07（Close／終了の取消と承認）。製品コード・テスト仕様未変更、単体テスト100%条件未達、IT-SPEC-001全体未合格、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
