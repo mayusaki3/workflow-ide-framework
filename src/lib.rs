@@ -1,7 +1,7 @@
 use eframe::egui;
+pub mod application_event;
 #[cfg(test)]
 mod application_exit_tests;
-pub mod application_event;
 pub mod command;
 pub mod controller_panel;
 pub mod file_resource_selector;

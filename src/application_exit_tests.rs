@@ -137,7 +137,9 @@ impl Fixture {
         }
         let workspace_registry = workspace::WorkspaceRegistry::new();
         let workspace_docks = workspace_dock::project_workspace(
-            workspace_registry.get(workspace::DEFAULT_WORKSPACE_ID).unwrap(),
+            workspace_registry
+                .get(workspace::DEFAULT_WORKSPACE_ID)
+                .unwrap(),
         )
         .unwrap();
         Self {

@@ -512,6 +512,13 @@
 - テストは実際のFrameworkHost、Controller、EventDispatcherを使用するheadless fixtureで、人工的なviewport inputをApp::logicへ与え、既存request_exit/Alt+F4/Dirty UIとcommand・event・状態を検証する。候補Open判断待ちはUI状態を設定し、実際のOSウィンドウや保存ファイルは生成しない。OS終了・実Watcher・保存内容不変性はSR-UI-03-07の再実機試験で確認する。既存Project CloseRequested契約は変更しない。
 - 現環境にcargo/rustc/rustfmtなし。固定version APIと既存ソースの静的照合まで実施、自動テストのコンパイル・fmt・実行は未確認。PR CIで修正前の回帰テストの失敗（RED）を確認後、製品コードを修正する。100%条件未達、Root消失通知FAILは別課題、develop未マージ。
 
+## APP-EXIT-UT 修正前CI・RED確認（2026-12-29）
+
+- 対象commit 4c1da2ba1b51878088cdf0f8a13e86ef2151cc14、PR #8。通常CI run 52408553215、Windows/macOS/Ubuntuいずれもライブラリ・exampleビルド成立、crate単体テスト84件中77 PASS/7 FAIL。clippy成功。後続テストターゲットはcrate単体失敗により未実行。
+- APP-EXIT-UT-01/02/03/04/06/08は全3 OSおよびcoverage runでCancelClose期待1/実際0となり、未実装のroot viewport終了要求捕捉を再現。04は既存確認取消後の再要求で失敗。07は許可後の共通終了入口の再要求でClose指示期待0/実際1、再入抑止欠落を再現。05（既存メニュー経路のDirty破棄承認）は全環境PASS。既存crate単体76件PASS。テストコンパイル失敗やfixture操作不成立ではなく期待する製品の不具合によるREDを確認。
+- coverage run 52408553351も同じ7件FAILにより計測完了前に中断。新規coverage値なし、100%条件未達。fmtはsrc/application_exit_tests.rsのmethod chain折返しとsrc/lib.rsのmodule宣言順の2箇所でFAIL。同ログのrustfmt指示どおり整形のみ修正、テスト条件・製品動作は変更しない。整形修正後のCIは未確認。
+- 次工程：承認済みA案に基づき、App::logicでroot終了要求を捕捉し、未許可要求のCancelClose、既存request_exitへの統合、確認待ち/別操作待ち/許可済みの重複抑止、終了確定の一元化を製品実装する。実装後に全CI・coverage・Windows実機再試験。Root異常通知FAIL等は別課題、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
