@@ -526,6 +526,13 @@
 - `ProjectUiState` に終了許可済みboolのみ追加。Project Close成立後の終了確定を `finish_exit()` に一元化し、Closing/Close指示の再入を抑止する。既存Project Close契約、公開API、確認画面は変更しない。API Reference §10にeframe上の捕捉位置とEvent順序を追記。
 - 本時点は実装・静的照合のみ。CI（fmt/clippy/build/test/coverage）およびWindows実機SR-UI-03-07の再試験は未確認。100%条件未達。Root異常通知FAILは別課題として維持し、developへのmergeは行わない。
 
+## APP-EXIT-UT 修正後CI・GREEN確認（2026-12-30）
+
+- PR #8、commit 2b0faac208d506fdfa2fcad2a8c007d7533a8cf6。通常CI run 52589484538の5ジョブ合格。fmt/clippy成功、Windows・Ubuntu・macOSのライブラリ／Step 1 sampleビルド成功、全テスト各378件PASS、失敗・ignoreなし（crate内84件、APP-EXIT-UT-01〜08各8件PASS）。修正前の7件REDからGREENへ移行を確認した。coverage run 52589484576も全378件PASS、計測・JSON出力・artifact upload成功（artifact 18171884366）。
+- raw全体coverageはline 53.40%（11792行中5495未実行）、region 50.38%、function 55.48%。lib.rsはline 16.66%（3020行中2517未実行）、region 17.33%、function 17.89%。branch未計測。全体100%条件は未達。
+- 計測対象commitのlib.rsとUncovered Linesを直接照合。request_exit（1997〜2022）、App::logic（3243〜3252）、Dirty破棄承認のExit分岐（3051〜3054）には未実行行の記載なし。finish_exit（2025〜2038）の防御的早期return（2032行）に未実行あり。他の既存未網羅を含み、分岐網羅100%や変更行coverage100%とは判定しない。
+- 次工程は承認済みSR-UI-03-07-A〜GのWindows実機再検証（修正前ログ・基準ファイル保全、×のDirty取消／承認を優先）。Root異常通知FAILは別課題のまま。CI成功を実OS終了・ファイル不変性・内部Watcherの証明とは扱わない。製品コードとテストは本工程で変更しない。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
