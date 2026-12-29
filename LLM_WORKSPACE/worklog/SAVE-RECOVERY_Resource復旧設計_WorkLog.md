@@ -519,6 +519,13 @@
 - coverage run 52408553351も同じ7件FAILにより計測完了前に中断。新規coverage値なし、100%条件未達。fmtはsrc/application_exit_tests.rsのmethod chain折返しとsrc/lib.rsのmodule宣言順の2箇所でFAIL。同ログのrustfmt指示どおり整形のみ修正、テスト条件・製品動作は変更しない。整形修正後のCIは未確認。
 - 次工程：承認済みA案に基づき、App::logicでroot終了要求を捕捉し、未許可要求のCancelClose、既存request_exitへの統合、確認待ち/別操作待ち/許可済みの重複抑止、終了確定の一元化を製品実装する。実装後に全CI・coverage・Windows実機再試験。Root異常通知FAIL等は別課題、develop未マージ。
 
+## APP-EXIT-UT 製品実装（2026-12-30）
+
+- 利用者OKにより承認済みA案の製品実装を実施。修正前REDを確認済みのAPP-EXIT-UT-01〜08は変更しない。
+- FrameworkHostの `eframe::App::logic` でroot viewportの未許可Closeを捕捉してCancelCloseを発行し、既存 `request_exit()` に委譲する。共通入口で未保存通知を同期し、既存のDirty確認を再利用する。確認待ち・別判断待ち・許可済みの重複要求を受理しない。
+- `ProjectUiState` に終了許可済みboolのみ追加。Project Close成立後の終了確定を `finish_exit()` に一元化し、Closing/Close指示の再入を抑止する。既存Project Close契約、公開API、確認画面は変更しない。API Reference §10にeframe上の捕捉位置とEvent順序を追記。
+- 本時点は実装・静的照合のみ。CI（fmt/clippy/build/test/coverage）およびWindows実機SR-UI-03-07の再試験は未確認。100%条件未達。Root異常通知FAILは別課題として維持し、developへのmergeは行わない。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

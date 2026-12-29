@@ -1225,6 +1225,8 @@ struct ProjectUiState {
         bool,
     )>,
     pending_dirty: Option<PendingDirtyAction>,
+    // Prevent re-entry after the root viewport has been authorized to close.
+    exit_authorized: bool,
     show_about: bool,
     project_properties: Option<ProjectPropertiesDialogState>,
 }
@@ -1991,7 +1993,16 @@ impl FrameworkHost {
         }
     }
 
+    /// Handle menu, shortcut and native root viewport exit requests through one path.
     fn request_exit(&mut self, ctx: &egui::Context) {
+        // Preserve any existing decision and ignore duplicate or authorized exits.
+        if self.project_ui.exit_authorized
+            || self.project_ui.pending_dirty.is_some()
+            || self.project_ui.pending_open.is_some()
+        {
+            return;
+        }
+        self.sync_unsaved_notifications();
         self.application_events
             .emit(application_event::ApplicationEvent::CloseRequested);
         let is_open = self
@@ -1999,23 +2010,31 @@ impl FrameworkHost {
             .as_ref()
             .is_some_and(|controller| controller.is_open());
         if !is_open {
-            self.application_events
-                .emit(application_event::ApplicationEvent::Closing);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            self.finish_exit(ctx);
             return;
         }
         self.project_close(false);
         if self.project_ui.pending_dirty.is_some() {
             self.project_ui.pending_dirty = Some(PendingDirtyAction::Exit);
-        } else if self
-            .project_controller
-            .as_ref()
-            .is_none_or(|controller| !controller.is_open())
-        {
-            self.application_events
-                .emit(application_event::ApplicationEvent::Closing);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else {
+            self.finish_exit(ctx);
         }
+    }
+
+    /// Authorize root viewport closure once, only after the project has closed.
+    fn finish_exit(&mut self, ctx: &egui::Context) {
+        if self.project_ui.exit_authorized
+            || self
+                .project_controller
+                .as_ref()
+                .is_some_and(|controller| controller.is_open())
+        {
+            return;
+        }
+        self.project_ui.exit_authorized = true;
+        self.application_events
+            .emit(application_event::ApplicationEvent::Closing);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
     fn consumer_menu_items_between(
@@ -3031,15 +3050,7 @@ impl FrameworkHost {
                                 Some(PendingDirtyAction::Close) => self.project_close(true),
                                 Some(PendingDirtyAction::Exit) => {
                                     self.project_close(true);
-                                    if self
-                                        .project_controller
-                                        .as_ref()
-                                        .is_none_or(|c| !c.is_open())
-                                    {
-                                        self.application_events
-                                            .emit(application_event::ApplicationEvent::Closing);
-                                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                                    }
+                                    self.finish_exit(ctx);
                                 }
                                 None => {}
                             }
@@ -3228,6 +3239,18 @@ impl Drop for FrameworkHost {
 }
 
 impl eframe::App for FrameworkHost {
+    /// Intercept native root close requests before eframe commits the closure.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if ctx.viewport_id() == egui::ViewportId::ROOT
+            && ctx.input(|input| input.viewport().close_requested())
+            && !self.project_ui.exit_authorized
+        {
+            // Keep the window alive until the shared exit path authorizes closure.
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.request_exit(ctx);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         logging::set_dialog_repaint_context(Some(ui.ctx().clone()));
         dispatch_registry_access(

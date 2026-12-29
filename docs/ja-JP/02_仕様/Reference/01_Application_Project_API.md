@@ -198,6 +198,10 @@ Application ID は Project Open 時の compatibility gate として使用する�
 - `CloseRequested`: Application 終了要求を処理するとき
 - `Closing`: Project dirty confirmation 等を通過し、Application 終了を確定するとき
 
+eframe 0.34.3では `eframe::App::logic` で root viewport のOS終了要求を捕捉する。未許可の要求は `ViewportCommand::CancelClose` で保留し、Fileメニュー・Alt+F4と共通の内部 `request_exit()` へ委譲する。確認待ち中の重複要求および別の判断待ち中の終了要求は受理しない。
+
+受理した終了要求につき Application の `CloseRequested` を1回通知する。Projectが存在する場合は既存Project Close処理に従い、Projectの `Closed` の後で Application の `Closing` を1回通知し、`ViewportCommand::Close` を1回発行する。確認取消時に `Closing` は通知しない。許可済みのroot終了要求は再捕捉しない。個別viewportのCloseおよび強制終了は対象外。
+
 ## 11. Project Event
 
 `ProjectEventKind`:
