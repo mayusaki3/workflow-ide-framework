@@ -549,6 +549,15 @@
 - 07-G3で利用者が指摘。現行画面は「プロジェクトの確認が必要です」と汎用説明のみで、現在Project-Aを表示するタイトルと候補Project-B-G3の区別、実際の判断理由（Framework設定欠落）が提示されない。対象・理由を確認できず復旧承認の誤操作につながり得る。終了要求抑止の合否とは分離する。
 - 改善候補（未承認）：既存pending_openのProjectContextとProjectOpenResultを表示元に、候補Project名・Root、および実際の判断理由を明示する。既存確認画面とOpen契約を維持し、追加の管理状態・復旧機構・公開APIを設けない。要件・表示設計・番号付きテスト仕様は別工程で確認後に確定する。製品コード未変更。
 
+## Open判断画面の要件承認・表示設計（2027-01-01）
+
+- PR #8（feature/open-commit-dirty）のHEAD `929ab1e28656847d7f2dcfa8cf198aba3e4d0f22` を基準に再確認。SR-UI-03-07の11/11 PASSは前項の実機観測範囲に限定して維持する。
+- 利用者がA案（既存判定結果の表示改善）およびOPEN-UI-REQ-01〜07と補足方針を承認。続行文言は「続行して開く」。候補Project名・Root・全判断理由を表示し、Open不可時は理由を明示して続行を無効化する。表示順はFramework → Application → Resource。日本語・英語の既存Localizationに対応する。
+- Save ID不一致時のB案を利用者が承認。通常は不一致の説明、詳細展開に双方のSave IDを表示する。Framework設定内容異常・Resource操作記録異常のreason、未完了Resource操作のoperation_id/kindも展開可能な詳細に置く。初期折りたたみ・非永続化・詳細のない項目は非表示・Applicationのreasonは通常表示。詳細操作は判定と既存処理に影響しない。
+- 最新ソースで `pending_open` の候補context/result、4つの判定分類、`open_can_continue()`、既存Localizationを照合。Resource操作Pending/Invalidを分離して8種類の判断理由とする。ControllerのFramework設定選択を照合し、Missing/Invalid/SaveIdMismatchの全3状態で続行時の既定値使用を表示する。既存判定・確定・取消・Dirty・終了処理・公開APIを変更しない。
+- [Application / Project仕様 §2.12](../../docs/ja-JP/02_仕様/02_Application_Project.md)に承認済み要件を反映し、[Open判断画面 表示設計](../../docs/ja-JP/02_仕様/02_Application_Project_Open判断画面_表示設計.md)を新設、仕様目次へ登録。本段階は文書のみの更新で、製品コード、Localization resource、テスト仕様・テストコードは未変更。HLDocS全体の規約検証は未実施。
+- 現在の次工程：番号付きテスト仕様・テストケース作成（未着手、確認後に進行）。Application固有の互換性・整合性のWindows実機検証、Root消失時異常通知、アクセス不能、100%カバレッジ、SAVE-RECOVERY全体の残存検証は未完了。developへmergeしない。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

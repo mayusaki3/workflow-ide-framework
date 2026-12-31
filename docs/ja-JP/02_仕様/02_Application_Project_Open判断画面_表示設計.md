@@ -1,0 +1,175 @@
+<!--
+HLDocS:LLM-MANAGED
+doc_id: doc-20270101-kairi-project-open-decision-ui-design
+lang: ja-JP
+canonical_title: Application / Project Open判断画面 表示設計
+document_type: spec
+canonical_document: true
+-->
+
+[目次](../目次.md) > [仕様目次](仕様目次.md) > [第2章 Application / Project](02_Application_Project.md) > Open判断画面 表示設計
+
+# Application / Project Open判断画面 表示設計
+
+## 1. 目的・適用範囲
+
+本書は[Application / Project仕様](02_Application_Project.md#212-open-project) §2.12のOPEN-UI-REQ-01〜07に対する表示設計を定義する。SR-UI-03-07-G3で確認された候補Project情報と実際の判断理由の表示不足を解消する。承認済みA案（既存判定機構を利用する表示改善）とB案（Save ID等の詳細を展開して確認）に従う。
+
+基準はPR #8のcommit `929ab1e28656847d7f2dcfa8cf198aba3e4d0f22`。既存の `ProjectCommandResult::NeedsOpenDecision` による判断画面を対象とし、検査自体が失敗して既存エラー画面へ遷移する経路には適用しない。Open可能条件を拡張せず、公開API、新しいProject状態管理、復旧処理を追加しない。本書は設計段階の記録であり製品実装・テストの完成を示さない。
+
+## 2. 画面構成
+
+1. 既存のOpen判断画面のタイトルを維持する。
+2. 「開く対象」として候補Project名とRootのフルパスを表示する。Current Projectのタイトルやフォルダ名から候補名を推測しない。
+3. 実際の判断理由をFramework設定 → Application互換性 → Application整合性 → Resource操作の順で個別に表示する。正常状態は表示しない。
+4. Open不可の場合は続行できないことを通常表示で明示する。理由が複数ある場合も省略しない。
+5. 技術的詳細は理由ごとに展開できるようにする（§5）。
+6. 既存の続行およびキャンセル操作を使用する。続行ボタンの文言は「続行して開く」とする。
+
+長いProject名、Root、詳細理由は省略によって必要情報を失わないよう折り返し等で全体を確認可能とする。理由の増加・詳細展開によってキャンセルや続行ボタンへアクセスできなくならない構成とする。表示は既存のThemeおよびLocalizationに従う。
+
+### 2.1 表示例（Framework設定欠落）
+
+```text
+プロジェクトの確認が必要です
+
+開く対象
+Project-B
+D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\SR-UI-03-EXIT\Project-B-G3
+
+Framework設定ファイルが見つかりません。
+続行する場合はFramework設定に復旧用の既定値を使用します。
+
+[続行して開く] [キャンセル]
+```
+
+### 2.2 表示例（Save ID不一致・B案）
+
+```text
+Framework設定のSave IDが一致しません。
+ProjectとFramework設定の保存識別情報が異なります。
+続行する場合はFramework設定に復旧用の既定値を使用します。
+▶ 詳細情報
+```
+
+「詳細情報」を展開した場合：
+
+```text
+▼ 詳細情報
+Project Save ID:   <project_save_id>
+Framework Save ID: <framework_save_id>
+```
+
+上記のProject名、Rootは画面例、Save IDは実際の値で置換する表示項目である。
+
+## 3. 表示情報の取得元
+
+`src/lib.rs` の `ProjectUiState.pending_open: Option<(ProjectContext, ProjectOpenResult, bool)>` を既存の表示元とする。表示のために候補状態を複製・永続化しない。
+
+| 項目 | 取得元 |
+|---|---|
+| Project名 | `result.project_file.project.name` |
+| Project Root | `context.root()`（Open対象Root。保存世代内のdata_contextではない） |
+| Framework設定状態 | `result.framework_settings` |
+| Application互換性 | `result.application_compatibility` |
+| Application整合性 | `result.application_consistency` |
+| Resource操作状態 | `result.pending_resource_operation` |
+| 続行可否 | `project_open::open_can_continue(result)` |
+
+フルパスは候補Rootの絶対パスを表示する。相対パスが渡された場合は、表示目的に限り既存の基準ディレクトリを使用して絶対パスとして扱う。実体の再検査やcanonicalizeで候補Rootを置き換えない。絶対パスが取得できない例外では取得不能を明示し、元のRoot表記を併記する。表示失敗を新しいOpen可否判定に使用しない。
+
+## 4. 判断理由と通常表示
+
+Framework設定異常3種類、Application data状態3種類、Resource操作異常2種類の合計8種類を区別する（Resource操作未完了と操作記録異常を分離）。表の各行は独立した表示条件とし、該当するすべての行を表示する。
+
+| ID | 既存判定値 | 通常表示（ja-JP） | 通常表示（en-US） |
+|---|---|---|---|
+| OPEN-UI-R01 | `FrameworkSettingsOpen::MissingUseDefaults` | Framework設定ファイルが見つかりません。 | Framework settings file is missing. |
+| OPEN-UI-R02 | `FrameworkSettingsOpen::InvalidUseDefaults` | Framework設定ファイルの内容に異常があります。 | Framework settings file is invalid. |
+| OPEN-UI-R03 | `FrameworkSettingsOpen::SaveIdMismatch` | Framework設定のSave IDが一致しません。ProjectとFramework設定の保存識別情報が異なります。 | Framework settings Save ID does not match the Project Save ID. |
+| OPEN-UI-R04 | `ProjectDataCompatibility::Converted` | Application dataの変換が報告されました。 | Application data conversion was reported. |
+| OPEN-UI-R05 | `ProjectDataCompatibility::Incompatible` | Application dataに互換性がありません。 | Application data is incompatible. |
+| OPEN-UI-R06 | `ProjectDataConsistency::Inconsistent` | Application dataに不整合があります。 | Application data is inconsistent. |
+| OPEN-UI-R07 | `PendingResourceOperationOpen::Pending` | 未完了のResource操作があります。 | A resource operation is pending. |
+| OPEN-UI-R08 | `PendingResourceOperationOpen::Invalid` | Resource操作記録に異常があります。 | The resource operation journal is invalid. |
+
+- R01〜R03では既存の候補Framework設定構築が `FrameworkSettings::default()` を使用するため、「続行する場合はFramework設定に復旧用の既定値を使用します。 / If you continue, recovery defaults will be used for Framework settings.」を併記する。Application dataやResourceの復旧完了を意味しない。
+- R04〜R06は `reason: Some(...)` の非空の詳細理由を共通説明に追加する。詳細理由がない場合も共通説明を表示する。Applicationの提供文言をFramework側で推測・自動翻訳しない。Convertedは検査結果を示し、候補の確定や保存を意味しない。
+- `handled` と `can_recover` の値を独自のOpen判定や復旧操作へ使用しない。R06の `can_open` は既存判定に従う。
+- 正常値 `Loaded`、`Compatible`、`Consistent`、`None` は判断理由として表示しない。
+
+## 5. 詳細表示（B案）
+
+詳細情報は理由ごとに初期状態で折りたたみ、利用者の操作で展開・折りたたみを切り替える。詳細のない理由には展開項目を表示しない。新しいOpen判断の開始時は折りたたみ状態とする。表示状態はUI内の一時的な状態だけであり永続化しない。操作可否、候補内容、Dirty、Event発行に影響させない。
+
+| 理由 | 詳細表示の項目 | 取得元 |
+|---|---|---|
+| R02 Framework設定内容異常 | 詳細理由 | `InvalidUseDefaults.reason` |
+| R03 Save ID不一致 | Project Save ID、Framework Save ID（両方） | `SaveIdMismatch.project_save_id`、`framework_save_id` |
+| R07 Resource操作未完了 | 操作ID、操作種別 | `Pending(ResourceOperationJournal).operation_id`、`kind` |
+| R08 Resource操作記録異常 | 詳細理由 | `Invalid.reason` |
+
+R04〜R06のApplication提供理由は利用者の判断に必要なため通常表示に含める。詳細表示内だけにOpen不可の理由や既定値使用の説明を置かない。技術的詳細は既存文字列をそのまま示し、IDを変更しない。ResourceのApplication journal payloadは表示対象としない。
+
+## 6. 操作と既存処理の維持
+
+| 条件 | 表示・操作 |
+|---|---|
+| `open_can_continue(result) == true` | 続行・キャンセルを有効にする。続行後も既存Controllerによる確定処理・失敗条件が適用され、成功を事前保証しない。 |
+| `open_can_continue(result) == false` | Open不可（「このProjectを開くことはできません。」）を明示し、続行を無効にする。キャンセルは有効。 |
+| 続行 | 現行 `accept_open(context, result, adapter, confirmed_dirty)` 経路を維持する。 |
+| キャンセル | 現行 `pending_open` 解除と `discard_pending_open()` を維持する。 |
+| Application終了要求 | 判断待ちを上書きせず、既存 `request_exit()` の抑止・再要求契約を維持する。 |
+
+既存 `open_can_continue()` におけるIncompatibleと `Inconsistent { can_open: false, .. }` の拒否条件を変更しない。両方が成立した場合にも双方の理由を表示する。Open確定、通常Open、Dirty確認、Project Event、Application Event、Watcher、Resource Registry、保存・復旧処理は変更対象外とする。
+
+## 7. 多言語化設計
+
+既存の `localization::text()`、`resources/locales/ja-JP.toml`、`resources/locales/en-US.toml` を使用する。§4の理由文言を日英で用意する。既存タイトル `project.attention.title` とキャンセル `common.cancel` を再使用する。旧「復旧用の既定値で開く」は判断理由共通の「続行して開く」に置き換える。既存公開APIは変更しない。
+
+| 表示項目 | ja-JP | en-US |
+|---|---|---|
+| タイトル（既存） | プロジェクトの確認が必要です | Project requires attention |
+| 対象 | 開く対象 | Project to open |
+| 詳細見出し | 詳細情報 | Details |
+| 詳細理由 | 詳細理由 | Details |
+| Project保存識別情報 | Project Save ID | Project Save ID |
+| Framework保存識別情報 | Framework Save ID | Framework Save ID |
+| 操作ID | 操作ID | Operation ID |
+| 操作種別 | 操作種別 | Operation type |
+| Open不可 | このProjectを開くことはできません。 | This project cannot be opened. |
+| 続行 | 続行して開く | Continue opening |
+| キャンセル（既存） | キャンセル | Cancel |
+
+操作種別は既存 `StoredOperationKind` の全種類（Import/インポート、Export/エクスポート、Rename/名前変更、Move/移動、Delete/削除、Replace/置換）を対応する言語で表示する。具体的なID、パス、Application提供理由、技術的詳細は実データを表示する。新規Localization keyの命名および実際のwidget構成は次の実装前テスト設計と整合させて決定する。
+
+## 8. 変更対象・Traceability
+
+| 要件 | 設計節 |
+|---|---|
+| OPEN-UI-REQ-01 | §2、§3 |
+| OPEN-UI-REQ-02 | §2、§3 |
+| OPEN-UI-REQ-03 | §4、§5 |
+| OPEN-UI-REQ-04 | §2、§4、§6 |
+| OPEN-UI-REQ-05 | §4、§6 |
+| OPEN-UI-REQ-06 | §4、§7 |
+| OPEN-UI-REQ-07 | §3、§5、§6 |
+
+将来の製品変更対象は `src/lib.rs` のOpen判断画面の表示処理と既存の日本語・英語Localization resourceに限定する。表示用の内部処理を分離する場合にも公開APIを追加しない。今回の設計反映では製品コード・Localization resource・テストコードを変更しない。設計確認後、番号付きテストケースを作成して承認を得る。単体テストのカバレッジ100%要件、未解決のRoot異常通知、SAVE-RECOVERYの残存検証は維持する。
+
+## 9. 参照元
+
+- [Application / Project仕様](02_Application_Project.md)
+- [SAVE-RECOVERY仕様](02_Application_Project_SAVE-RECOVERY_仕様.md)
+- [PR #8](https://github.com/mayusaki3/workflow-ide-framework/pull/8)
+- [基準ソース：lib.rs (Open判断画面)](https://github.com/mayusaki3/workflow-ide-framework/blob/929ab1e28656847d7f2dcfa8cf198aba3e4d0f22/src/lib.rs#L3064)
+- [project.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/929ab1e28656847d7f2dcfa8cf198aba3e4d0f22/src/project.rs)
+- [project_open.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/929ab1e28656847d7f2dcfa8cf198aba3e4d0f22/src/project_open.rs)
+- [project_controller.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/929ab1e28656847d7f2dcfa8cf198aba3e4d0f22/src/project_controller.rs)
+- [project_resource.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/929ab1e28656847d7f2dcfa8cf198aba3e4d0f22/src/project_resource.rs)
+- [resource_journal.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/929ab1e28656847d7f2dcfa8cf198aba3e4d0f22/src/resource_journal.rs)
+- [ja-JP](https://github.com/mayusaki3/workflow-ide-framework/blob/929ab1e28656847d7f2dcfa8cf198aba3e4d0f22/resources/locales/ja-JP.toml) / [en-US](https://github.com/mayusaki3/workflow-ide-framework/blob/929ab1e28656847d7f2dcfa8cf198aba3e4d0f22/resources/locales/en-US.toml)
+
+---
+
+[目次](../目次.md) > [仕様目次](仕様目次.md) > [第2章 Application / Project](02_Application_Project.md) > Open判断画面 表示設計
