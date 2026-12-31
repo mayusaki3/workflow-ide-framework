@@ -558,6 +558,13 @@
 - [Application / Project仕様 §2.12](../../docs/ja-JP/02_仕様/02_Application_Project.md)に承認済み要件を反映し、[Open判断画面 表示設計](../../docs/ja-JP/02_仕様/02_Application_Project_Open判断画面_表示設計.md)を新設、仕様目次へ登録。本段階は文書のみの更新で、製品コード、Localization resource、テスト仕様・テストコードは未変更。HLDocS全体の規約検証は未実施。
 - 現在の次工程：番号付きテスト仕様・テストケース作成（未着手、確認後に進行）。Application固有の互換性・整合性のWindows実機検証、Root消失時異常通知、アクセス不能、100%カバレッジ、SAVE-RECOVERY全体の残存検証は未完了。developへmergeしない。
 
+## Open判断画面の番号付きテスト仕様（2027-01-01）
+
+- 利用者のOKにより表示設計確認を完了し、PR #8 HEAD `316cd0013f7b93aaf2a58f09d789391cd5ccda93` の最新仕様・ソース・既存テスト仕様を基準に[Open判断画面 テスト仕様](../../docs/ja-JP/04_テスト仕様/02_Application_Project_Open判断画面_テスト仕様.md)を作成、ドキュメント目次に追記した。
+- OPEN-UI-UT-01〜22（単体・headless UI）とOPEN-UI-IT-01〜08（Windows実機）の計30番号。OPEN-UI-REQ-01〜07のTraceabilityを記載。4軸（Framework 4×互換性3×整合性3×Resource 3）の108代表組合せ（正常1、判断待ち107、続行可能47・不可60）を網羅し、reason/handled/can_recover、各詳細、全6操作種別、日英、多理由、既存Open／取消／終了／Dirtyの回帰は別条件で検証する。
+- 既存のController/Adapterテスト、APP-EXIT-UT、SR-UI-03-07を置き換えない。既存verify_save_recoveryのAdapterはCompatible/Consistentを返すため、Application固有の判断には後続の検証用fixtureを必要とする。Windows実機証拠はTempではなく OPEN-UI 専用Backup配下に隔離保全する。
+- 既存設計・製品コード・Localization resource・テストコードは変更しない。テストは全件未実施、HLDocS規約全体の検証は未実施。次工程は本テスト仕様承認後の番号付き自動テストコード作成と修正前RED確認。100%カバレッジ、Root異常通知、アクセス不能、SAVE-RECOVERY残存検証は継続課題。developへのmergeは行わない。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

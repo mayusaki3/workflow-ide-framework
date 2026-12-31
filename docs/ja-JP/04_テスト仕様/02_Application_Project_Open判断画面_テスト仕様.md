@@ -1,0 +1,166 @@
+<!--
+HLDocS:LLM-MANAGED
+doc_id: doc-20270101-kairi-project-open-decision-ui-tests
+lang: ja-JP
+canonical_title: Application / Project Open判断画面 テスト仕様
+document_type: testspec
+canonical_document: true
+-->
+
+[目次](../目次.md) > [テスト仕様](../目次.md#テスト仕様) > Application / Project Open判断画面 テスト仕様
+
+# Application / Project Open判断画面 テスト仕様
+
+## 1. 対象・位置付け
+
+[Application / Project仕様 §2.12](../02_仕様/02_Application_Project.md#212-open-project) のOPEN-UI-REQ-01〜07および承認済み[Open判断画面 表示設計](../02_仕様/02_Application_Project_Open判断画面_表示設計.md)を対象とする。PR #8の基準コミットは `316cd0013f7b93aaf2a58f09d789391cd5ccda93`。初期状態はテスト仕様作成段階であり、全件未実施とする。
+
+既存のOpen検査結果・確定処理を変更せず、候補情報、理由、詳細表示、続行／取消、日英表示の正しさを検証する。既存Controller/Adapterの仕様テストを置き換えず、実際の判断画面への接続と描画、操作による回帰を追加検証する。
+
+- OPEN-UI-UT-01〜22：単体・headless UI自動テスト（22番号）。
+- OPEN-UI-IT-01〜08：Windows実機結合テスト（8番号）。
+- 番号内の列挙条件・組合せは独立試行とし、1番号内の一部成功を全条件成功としない。分割実装する場合も親番号と枝番で結果を追跡できること。
+- テスト実装開始前に本仕様を確認する。テスト先行作成・修正前の失敗確認（RED）後に製品実装し、実装後に全件再検証する。
+
+## 2. 共通前提・検証方法
+
+### 2.1 テストデータ
+
+- Current Project A（metadata名 `Project-A`、Root A、保存済みpayload `saved-A`、未保存値 `dirty-A`、3 owner Dirtyを制御可能）と候補Project B（metadata名 `Project-B`、Root B、保存済みpayload `saved-B`）を使用する。Rootの末尾名はmetadata名と意図的に異なる場合を含める。
+- `ProjectContext` と `ProjectOpenResult` は現存する型を使用する。表示の独立確認では各型の組合せをfixtureとして用い、実際のOpen・取消・確定検証ではControllerに保存済みProjectを検査させた正規の候補を使用する。作為的に構築したresultを確定用の正規候補として扱わない。
+- 正常な基準値は `FrameworkSettingsOpen::Loaded`、`ProjectDataCompatibility::Compatible`、`ProjectDataConsistency::Consistent`、`PendingResourceOperationOpen::None`。異常値は必要な項目だけ差し替える。
+- Save IDは相互に異なる既知の文字列、reasonは種類ごとに異なる既知の文字列、operation_id・kindは既知の値とする。空文字列、None、長い文字列、日本語を含むパス・reasonを必要な条件で使用する。Resource journalのApplication payloadには表示されないことを識別する専用の検証値を設定する。
+- 実ファイルが必要な試行では、テスト用に複製・作成したProjectだけを操作する。Windows実機の保存データ、ログ、画像、比較基準は `D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\OPEN-UI\` 配下の試行別ディレクトリに保持し、既存SR-UI-03-EXITの証拠および利用者Projectを変更しない。
+- 実機用の既存 `examples/verify_save_recovery.rs` は現状Compatible/Consistentを返す。Application固有の結果を再現するため、後続の検証用Application側で互換性・整合性の検査結果を制御できるfixtureを用意する。現行製品に検証用Public APIを追加しない。通常検査自体のエラーと判断が必要なresultを区別する。
+
+### 2.2 自動テスト方針
+
+既存 `src/application_exit_tests.rs` のcrate内部headless fixtureとEvent・root viewport commandの観測方式、および `tests/project_open_commit.rs` の実Controller／Adapter境界の検証方式を参照する。実際のFrameworkHost判断画面を描画・操作し、表示テキスト、表示／非表示状態、実際のボタン操作を検証する。独立したテスト専用UIの結果を製品UIの合格条件にしない。純粋な表示組立処理を内部で分離する場合も、実際の描画から呼ばれる処理を対象とする。
+
+日英の期待文字列は表示設計 §4、§7の固定値を独立した期待値として比較する。製品側翻訳の結果をそのまま期待値に使わない。現行Localizationはprocess-global状態を持つため、ロケール切替は他テストに干渉しない形で検証し、両言語のresource内容と実描画への接続を確認する。相対パスの異常条件は共有カレントディレクトリを書き換えない制御可能な方法で再現する。新しいテスト用公開状態・APIは設けない。
+
+Open判断待ちの状態観測には、候補context/result/confirmed_dirty、Current Project session、metadata、settings、Registry、Application管理値、3 owner Dirty、未保存通知、Adapterの検査／確定／保存呼出、Application／Project Eventを使用する。実ファイルを使う場合は保存済み内容とファイル一覧を比較する。headlessで観測できない実Watcher個体・OSイベント・実描画の可読性は実機検証と区別する。
+
+## 3. 自動テスト（OPEN-UI-UT）
+
+### 3.1 候補情報・パス
+
+| テスト番号 | 前提・操作 | 期待結果 |
+|---|---|---|
+| OPEN-UI-UT-01 | AがCurrentでBが判断待ち。metadata名とRoot末尾名が異なる条件、A/Bが同名でRootが異なる条件、CurrentなしでBを開く条件を個別評価。 | 表示名は候補Bのproject_file.project.nameと一致。RootはBから取得し、AやRoot末尾名から推測しない。同名ProjectをRootで区別できる。 |
+| OPEN-UI-UT-02 | OSに対応する絶対Root（空白・日本語を含む）、通常保存／保存世代方式のRootとdata_contextが異なる候補を個別評価。 | Open対象Rootのフルパス全体を表示。generation内のdata_contextを表示しない。元の候補contextを変更しない。 |
+| OPEN-UI-UT-03 | 相対Rootで既存の基準ディレクトリを取得可能／取得不能の条件を個別評価。対象が存在しない絶対Root表記も評価。 | 取得可能時は表示目的の絶対パス、取得不能時は取得不能の明示と元Root表記を確認。表示のために再検査・canonicalize・候補Root変更を行わず、既存のOpen可否と一致する。 |
+
+### 3.2 個別判断理由（正常基準から1項目だけ変更）
+
+正確な定型文は表示設計 §4（OPEN-UI-R01〜08）に従う。既定値使用文は同節に従う。詳細情報の確認は初期折りたたみと展開後の両状態で実施する。この表の続行可否は判断結果単独に対する既存の条件であり、Controller確定後の成功を保証しない。
+
+| テスト番号 | 前提・操作 | 期待結果 |
+|---|---|---|
+| OPEN-UI-UT-04 | R01 MissingUseDefaults | R01の共通説明と続行時のFramework既定値使用を表示。他の理由・詳細展開項目なし、続行可能。 |
+| OPEN-UI-UT-05 | R02 InvalidUseDefaults { reason } | R02と既定値使用を通常表示。非空reasonは詳細の展開時のみ元文字列を表示。続行可能。 |
+| OPEN-UI-UT-06 | R03 SaveIdMismatch { project_save_id, framework_save_id } | R03と既定値使用を通常表示。両IDは初期非表示、展開すると正しいラベルで各値を完全表示し取り違えない。続行可能。 |
+| OPEN-UI-UT-07 | R04 Converted | R04、非空のApplication reasonを通常表示。既定値使用文およびOpen完了・保存済みを示す誤表示なし。続行可能。 |
+| OPEN-UI-UT-08 | R05 Incompatible | R05、非空のApplication reason、Open不可を通常表示。続行不可、キャンセル可能。 |
+| OPEN-UI-UT-09 | R06 Inconsistent の can_open=true／false | R06、非空のApplication reasonを通常表示。can_open=trueは続行可能、falseはOpen不可説明を表示し続行不可。キャンセルは常に可能。 |
+| OPEN-UI-UT-10 | R07 Pending の journal に6種類のkindとoperation_idを個別設定 | R07を通常表示、詳細展開時のみ正しい操作IDとローカライズされた操作種別を表示。Application journal payloadは展開時も非表示。Resource異常単独では続行可能。 |
+| OPEN-UI-UT-11 | R08 Invalid { reason } | R08を通常表示、非空reasonを詳細展開時のみ元文字列で表示。R07の操作ID・種別を誤表示しない。Resource異常単独では続行可能。 |
+| OPEN-UI-UT-12 | R04/R05/R06それぞれのreason=None、Some(空文字列)、Some(非空文字列)、handled=false/trueを全組合せで評価。R06はさらにcan_open=false/true、can_recover=false/trueを全組合せで評価。 | 全条件で共通説明を表示し、非空reasonだけを通常表示へ追加・非翻訳。handled/can_recoverで理由を抑止したり、独自の続行条件・復旧操作を追加したりしない。R05は常に不可、R06はcan_openに従う。 |
+
+### 3.3 全判定組合せ・詳細表示・多言語
+
+| テスト番号 | 前提・操作 | 期待結果 |
+|---|---|---|
+| OPEN-UI-UT-13 | §4の108組合せを全件評価。 | 正常1件では判断画面を要求しない。他107件では該当理由をすべて・各1回・定義順に表示し、非該当理由・誤った既定値使用文を表示しない。続行可否は独立期待表と既存open_can_continue()に一致する。特にR05/R06の同時拒否でも双方の理由を表示する。 |
+| OPEN-UI-UT-14 | R03とR07、別試行でR02とR08を同時発生させ、各詳細を展開・折りたたみ・再展開。R02/R08の空reason、詳細なしの理由も個別評価。 | 初期は全詳細が折りたたまれ、各項目を独立に切替可能。非空の詳細のみ存在し、詳細がない理由に展開項目なし。値・対応関係は変わらず、Open不可・既定値使用等の通常説明は常時確認可能。 |
+| OPEN-UI-UT-15 | 詳細展開状態で複数frame描画し、取消→同一候補再検査および別候補Openを個別評価。さらに新規UIセッションで再表示。 | 同じ判断内のframe更新で利用者の展開状態を保持できる。新しい判断開始時には折りたたみへ戻る。候補A/B間で詳細値を混同しない。設定／Project保存／再起動後に展開状態を引き継がない。候補、Dirty、Event、Adapter呼出に副作用なし。 |
+| OPEN-UI-UT-16 | ja-JP/en-USをそれぞれ使用し、R01〜08、R06の可／不可、R07の全6種、詳細・対象・操作ラベル、通常のタイトル・キャンセル、パス取得不能表示を確認。 | 定型文・全ラベルは選択言語のresourceから得られ、未定義keyや意図しないfallback・旧「復旧用の既定値で開く」ボタンを表示しない。元のProject名・Root・ID・reasonは変更／自動翻訳しない。パス取得不能の通知も選択言語に対応。 |
+
+### 3.4 既存経路の回帰
+
+| テスト番号 | 前提・操作 | 期待結果 |
+|---|---|---|
+| OPEN-UI-UT-17 | 判断なしの正常Open、検査エラー（有効なresultなし）、pending_openなしを実際の処理経路から個別評価。 | 正常Openや既存エラー画面に新しい判断画面が混入しない。正常Openは既存確定・Opened契約のまま。検査失敗では既存エラー通知、確定／Openedなし。 |
+| OPEN-UI-UT-18 | 実Controller検査でR05、R06(can_open=false)、両方同時の正規候補を用意し、無効ボタン領域のクリック等で続行を試みる。 | いずれも実ボタン無効、クリックでaccept_open／Adapter確定／Openedなし。候補と旧状態を保持、キャンセル可能。 |
+| OPEN-UI-UT-19 | 実Controller検査で続行可能な正規候補を生成。詳細を展開した場合としない場合、続行時の確定成功／Adapter失敗／検査後の保存metadata変更による既存条件での候補拒否を独立評価。 | 続行前は候補未確定、変更なし。続行では保持済み候補context/result/confirmed_dirtyを既存accept_openに渡す。成功時のみ新状態へ切替・Opened 1回。Adapter失敗は確定試行1回で旧状態維持、候補検証拒否はAdapter確定0回。両失敗では既存エラー通知・Openedなし。再操作で旧候補を二重確定しない。暗黙のSaveなし。 |
+| OPEN-UI-UT-20 | 同一Rootおよび別Rootの判断待ち（続行可能／不可を個別評価）で詳細を操作してキャンセル。取消済み候補の再確定を試み、その後再検査。 | 実UIのpending_open解除とControllerのdiscard_pending_open成立。取消済み候補の直接再確定は拒否される。旧metadata/session/settings/Registry/Application編集・Dirtyを保持。候補検査をやり直すまで確定不可。追加確定／Save／Opened／Closedなし。 |
+| OPEN-UI-UT-21 | Open判断待ち（詳細折りたたみ／展開、続行可能／不可それぞれ）にroot viewport終了要求、メニュー終了、Alt+F4を個別入力。重複要求も試行。判断取消後に再要求。 | 既存APP-EXIT-UT-08の契約を維持：判断待ちを上書きせず、終了を受理しない。CloseRequested/Closing/Closed・root Close指示の増分0。必要なOS CancelCloseは既存経路で行う。候補・表示理由・詳細状態・旧編集/Dirtyを保持。取消後の再要求は共通終了処理で受理可能（Dirtyに従い確認）。 |
+| OPEN-UI-UT-22 | metadata/Framework/Applicationの単独Dirty、複数Dirty、未同期Application編集の各条件でOpenを要求。既存Dirty確認を取消／承認し、承認後のOpen判断を取消／続行して成功・失敗を個別評価。 | Dirty確認が先行し、取消時には候補確定なし、旧Project維持。破棄承認だけでDirtyを消去しない。次のOpen判断は候補の情報を表示。判断取消・確定失敗では旧状態維持。成功時のみ既存の確定とOpened 1回。暗黙のSave、新規確認経路なし。 |
+
+## 4. 判定組合せ表（OPEN-UI-UT-13）
+
+下記4軸の直積を生成する。同一axis内の複数variantを同時に設定しない。R06のcan_openだけは既存の可否に影響するので独立した状態として扱う。他flag・reason内容はUT-12その他の個別テストで網羅する。
+
+| 軸 | 状態（代表入力） | 理由ID（正常時なし） |
+|---|---|---|
+| F（Framework） | F0 Loaded / F1 MissingUseDefaults / F2 InvalidUseDefaults / F3 SaveIdMismatch | なし / R01 / R02 / R03 |
+| C（互換性） | C0 Compatible / C1 Converted / C2 Incompatible | なし / R04 / R05 |
+| S（整合性） | S0 Consistent / S1 Inconsistent(can_open=true) / S2 Inconsistent(can_open=false) | なし / R06 / R06 |
+| J（Resource journal） | J0 None / J1 Pending / J2 Invalid | なし / R07 / R08 |
+
+- 全件数：4 × 3 × 3 × 3 = 108件。F0/C0/S0/J0の正常1件は判断画面なし。残り107件は判断画面の理由組合せを検証する。
+- 続行可否：C2またはS2なら拒否、それ以外は許可（正常状態は画面を表示しない）。全108件の内訳は許可48件・拒否60件。判断画面がある許可は47件、拒否は60件。
+- 各軸の対応表を独立した期待値とし、F → C → S → Jの順にIDを並べる。表示実装が生成する同じ理由関数を期待値の生成に流用しない。
+- F1/F2/F3のいずれかのみでFramework既定値使用の説明が存在する。他軸だけの異常では存在しない。理由は最大4件同時に表示する。R05/R06とFramework/Resource異常の同時発生時も、拒否の説明を追加し全理由を保持する。
+- 各結果の識別番号は `OPEN-UI-UT-13-Fx-Cx-Sx-Jx`（xは該当状態番号）とし、失敗を一意に識別できるようにする。
+
+## 5. Windows実機結合テスト（OPEN-UI-IT）
+
+実機検証は自動テスト・実装後に行う。各試行は隔離したProjectコピーを用いて開始前の状態を確定し、故障注入後の比較基準（ファイル一覧・SHA-256、意図的な欠落を含む）を採取する。故障注入そのものとOpenによる変更を区別する。元のA/Bも保全する。画面、使用言語・Theme、入力操作、Event/Adapterのログ、終了状態を記録し、各操作前後で比較する。
+
+| テスト番号 | 操作 | 合格条件 |
+|---|---|---|
+| OPEN-UI-IT-01 | R01〜R03を各々独立して再現し候補BをOpen選択。R03では両IDの詳細を展開→折りたたみ。それぞれ取消してAに戻る。 | 候補名・フルパス、各固有理由、既定値使用、R02/R03の詳細が設計どおり。候補未確定、取消後Aを保持。追加確定／Opened／Saveなし、保存基準一致。 |
+| OPEN-UI-IT-02 | 検証用Application AdapterでR04、R05、R06(can_open=true/false)とR05/R06同時拒否を実際の検査結果として返す。reasonあり／なしを個別試行し、拒否状態で続行操作を試み取消。 | 共通説明とApplication提供理由が通常表示され、両方拒否は双方表示。拒否時続行は操作不可、キャンセル可能。未確定・取消時に旧状態とファイルを保持。既存07-G3では未検証だったApplication固有の判断を実機で確認する。 |
+| OPEN-UI-IT-03 | R07/Pending（6種の操作のうち実機で正規に再現可能な種別）とR08/Invalidを別試行で発生。詳細を展開・折りたたみして取消。 | Journal状態を区別、正しいID・種別・異常理由を詳細表示、payload非表示。Open判断中の操作でjournalを更新・復旧せず、候補確定／Saveなし。実機で再現不能な種別は未実施としUT-10の全6種とは区別する。 |
+| OPEN-UI-IT-04 | Framework異常、Application互換性／整合性異常、Resource異常が同時にある候補を開く。続行可能な組合せと拒否を含む組合せを別々に検証。複数の詳細を順次開閉する。 | 最大4理由を正しい順序で確認可能。致命理由とその他を同時表示。必要な説明が詳細の開閉に左右されず、判断可否と取消の可否が正しい。 |
+| OPEN-UI-IT-05 | ja-JP/en-US、既存の明／暗Themeで実画面を確認。長いProject名、Root、reason、長い詳細値、複数理由を用い、サポートされる小さいウィンドウでも確認。独立した新しい候補を開き直す。 | 全文を確認可能で、文字欠け・操作不能なし。続行可能時は続行、不可時もキャンセルに到達可能。日英のラベル・理由、元データそのままの表示、初期折りたたみを確認。 |
+| OPEN-UI-IT-06 | Dirty AでBをOpen選択。既存Dirty確認取消、破棄承認後の判断取消、続行成功、Adapter確定失敗の各試行。R01〜R03の続行成功も個別に試行。 | 既存Dirty確認順序、取消/失敗時のA保持、成功時のみB確定・Opened 1回、Framework既定値使用時のFramework Dirtyと保存不変性を確認。明示承認後でも暗黙保存なし。 |
+| OPEN-UI-IT-07 | SR-UI-03-07-G3を拡張し、判断待ちで詳細折りたたみ/展開、Open可能/不可を個別に設定。×・Alt+F4・メニュー経由の終了要求と再要求を試み、判断取消後に終了要求。 | 判断待ち中の終了要求を既存契約どおり受理せず、候補情報・理由・詳細状態を保持し、Application CloseRequested/Closing/Project Closedおよび追加確定/Saveなし。取消後に通常終了が可能（Dirty確認に従う）。メニュー項目が既存モーダル制御で無効な場合は無効を確認、実際に要求を送信できなかった経路と区別して記録。 |
+| OPEN-UI-IT-08 | 正常Open、検査失敗、候補取消後の再検査、同一Rootの開き直しを別試行。新規判断画面・既存Project Panel/監視の動作を確認。 | 正常Openで判断画面なし、検査失敗は既存エラー、旧候補は再使用されない。成功時に既存Opened/監視対象切替が成立し、取消・失敗で旧Project保持。実機観測範囲を明示。 |
+
+## 6. 要件対応（Traceability）
+
+| 要件 | 単体・headless自動テスト | Windows実機 |
+|---|---|---|
+| OPEN-UI-REQ-01 | UT-01 | IT-01, IT-05 |
+| OPEN-UI-REQ-02 | UT-01〜03 | IT-01, IT-05 |
+| OPEN-UI-REQ-03 | UT-04〜12, UT-14 | IT-01〜04 |
+| OPEN-UI-REQ-04 | UT-13, UT-14 | IT-02, IT-04〜05 |
+| OPEN-UI-REQ-05 | UT-08〜09, UT-13, UT-18 | IT-02, IT-04〜05 |
+| OPEN-UI-REQ-06 | UT-10, UT-16 | IT-05 |
+| OPEN-UI-REQ-07 | UT-03, UT-14〜15, UT-17〜22 | IT-01〜03, IT-06〜08 |
+
+全番号は本書のOPEN-UI-UT／OPEN-UI-ITを指す。
+
+## 7. 実施・合格条件
+
+1. テストコード作成前に本仕様を承認する。製品コードを変更せず、まず実際のUIに対する自動テストを作成する。検証用module宣言やfixtureのみの変更は製品処理変更と区別する。
+2. 修正前のREDでは、新規表示要件に未対応であることによる期待値不一致を確認する。既存仕様を満たす回帰テストがすでにPASSすることは許容する。テストのコンパイル失敗、fixtureの不成立、取得不能をREDの代用にしない。制御可能なパス解決等の内部境界を必要とするケースはテスト設計時に実現方法を確定し、未実施をRED/PASSと数えない。
+3. 実装後は新規テスト全条件と既存テストを全件実行し、Windows/Linux/macOSのCI、fmt、clippy、ビルド結果を確認する。既存の `tests/project_open.rs`、`tests/project_open_commit.rs`、APP-EXIT-UT-01〜08の期待を変更しない。既存のSR-UI-03-07の11試行も回帰対象として維持する。
+4. 既存計測workflowの `cargo llvm-cov --all-targets --all-features` とJSON／未実行行一覧を参照し、今回変更した製品処理の全関数・実行可能行・条件分岐を確認する。行計測のみで分岐100%と主張しない。未網羅経路は番号付きの実装依存補完テスト（OPEN-UI-COV-xxx）として管理し、外部仕様ケースと区別する。単体テスト全体のカバレッジ100%という従来の条件は維持し、全体未達を別途記録する。計測できない部分は未計測であり、合格に置き換えない。
+5. Windows実機で全必須条件を確認し、画面、ファイル比較、Event、Adapter呼出の証拠を保存する。実機未試行や観測不能があれば明示する。新規30番号の必須条件をすべて確認してから本改善の合否を判定する。実機再現不能の操作種別等を未実施として残す場合は、試行の合否と全体の残存範囲を明示し、未実施条件を合格に含めない。
+6. 本改善の結果だけでSAVE-RECOVERY全体の合格またはRoot消失時異常通知の解決とは扱わない。既存の実機未観測条件や100%未達、develop未マージ状態をWorkLogで維持する。
+
+## 8. 参照元
+
+- [Application / Project仕様](../02_仕様/02_Application_Project.md)
+- [Open判断画面 表示設計](../02_仕様/02_Application_Project_Open判断画面_表示設計.md)
+- [Application / Project SAVE-RECOVERY テスト仕様](02_Application_Project_SAVE-RECOVERY_テスト仕様.md)
+- [Application-level Public I/F テスト仕様](02_Application_Public_IF_テスト仕様.md)
+- [SAVE-RECOVERY 結合テスト仕様](SAVE-RECOVERY_結合テスト仕様.md)
+- [PR #8](https://github.com/mayusaki3/workflow-ide-framework/pull/8)
+- [基準ソース src/lib.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/src/lib.rs#L3064)
+- [project_open.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/src/project_open.rs)
+- [project_controller.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/src/project_controller.rs)
+- [project_resource.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/src/project_resource.rs)
+- [resource_journal.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/src/resource_journal.rs)
+- [localization.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/src/localization.rs)
+- [src/application_exit_tests.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/src/application_exit_tests.rs)
+- [tests/project_open.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/tests/project_open.rs)
+- [tests/project_open_commit.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/tests/project_open_commit.rs)
+- [examples/verify_save_recovery.rs](https://github.com/mayusaki3/workflow-ide-framework/blob/316cd0013f7b93aaf2a58f09d789391cd5ccda93/examples/verify_save_recovery.rs)
+
+---
+
+[目次](../目次.md) > [テスト仕様](../目次.md#テスト仕様) > Application / Project Open判断画面 テスト仕様
