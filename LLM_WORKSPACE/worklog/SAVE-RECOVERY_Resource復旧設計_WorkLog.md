@@ -533,6 +533,22 @@
 - 計測対象commitのlib.rsとUncovered Linesを直接照合。request_exit（1997〜2022）、App::logic（3243〜3252）、Dirty破棄承認のExit分岐（3051〜3054）には未実行行の記載なし。finish_exit（2025〜2038）の防御的早期return（2032行）に未実行あり。他の既存未網羅を含み、分岐網羅100%や変更行coverage100%とは判定しない。
 - 次工程は承認済みSR-UI-03-07-A〜GのWindows実機再検証（修正前ログ・基準ファイル保全、×のDirty取消／承認を優先）。Root異常通知FAILは別課題のまま。CI成功を実OS終了・ファイル不変性・内部Watcherの証明とは扱わない。製品コードとテストは本工程で変更しない。develop未マージ。
 
+## SR-UI-03-07 Windows実機再検証（2026-12-30〜31）
+
+- 対象製品commit 2b0faac208d506fdfa2fcad2a8c007d7533a8cf6。旧SR-UI-03と分離した D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\SR-UI-03-EXIT のworktreeでHEAD一致、tracked変更なし、verify_save_recoveryのビルド成功（1m24s）。A/B各4ファイルと基準CSVの新Root参照・SHA-256一致を確認。初回準備再実行は既存ディレクトリ検出で安全に停止した。旧基準との別途照合出力は未提出。
+- 07-C：×初回でDirty確認表示、確認待ち中の重複×、取消、再要求と再取消を確認。Project-A、dirty-A、dirty-meta-A、タイトル*、Registry、open=1/1を維持。Application CloseRequested 2、Closing/Closed 0、追加Open/Saveなし、A/B SHA-256 8件PASS。Cの終了処理前に証拠logを別名保全する手順を案内し利用者OK。07-D：新runで×→破棄承認、Application CloseRequested 1、Project CloseRequested 2、Closed 1→Application Closing 1→eframe window closed、追加Open/Saveなし、8件PASS。
+- 07-E1（Fileメニュー）/E2（Alt+F4）：取消後も編集維持、再要求→破棄承認で正常終了。各Application CloseRequested 2、Project CloseRequested 3、Closed 1→Closing 1、追加Open/Saveなし、各8件PASS。
+- 07-F1（Clean A）/F2（Projectなし）：確認なし終了。各Application CloseRequested/Closing 1、F1 Project CloseRequested/Closed各1・Open 1、F2 Project Event/OPEN_ATTEMPT 0。ClosedはClosingより前。Saveなし、まとめた8件SHA-256 PASS。
+- 07-G1（Close Dirty確認）/G2（Open Dirty確認）：確認待ちの×で既存判断を上書きせず、承認後にG1はProjectのみClose、G2はBへ切替（open=2/2、saved-B、BのRegistry）。最終×のみApplication CloseRequested/Closing各1、Project Closed 1、意図しないSave/追加Openなし、まとめた8件PASS。
+- 07-A/B：別々のClose要求で取消時Aの編集/Dirty/Registry保持、承認時のみProject Close・Registry/Panel解除・Application起動継続。Project CloseRequested 3、Closed 1、最終×でApplication CloseRequested/Closing各1、追加Open/Saveなし、8件PASS。
+- 07-G3：既存fixtureのコピーProject-B-G3のframework_settings.tomlだけを退避し、FrameworkSettingsOpen::MissingUseDefaultsから実際のNeedsOpenDecisionを再現。Clean Aで候補検査中の×を拒否し、判断取消後にAを維持して正常終了。候補INSPECT/CHECKあり、OPEN_ATTEMPT/OpenedはAの1回のみ、Application CloseRequested/Closing各1、Project Closed 1、Saveなし、元A/B SHA-256 8件PASS。Application固有の互換性/整合性異常による判断は未実施。既存fixtureはCompatible/Consistentを返すため、共通pending_open経路の検証に限定する。
+- 以上のA/B/C/D/E1/E2/F1/F2/G1/G2/G3の11実機試行は利用者の画面操作報告・提示Eventログ・保存基準比較の観測範囲でPASS。内部Watcher個体・全ownerのDirtyを直接観測したとは扱わない。証拠は利用者のSR-UI-03-EXITのrun-07-*.log、baseline-A/B.csvおよびチャット提出結果。Root異常通知FAIL、アクセス不能、SAVE-RECOVERY全体の未検証範囲、単体カバレッジ100%未達は継続。develop未マージ。
+
+## Open判断画面の表示不足（2026-12-31、別改善課題）
+
+- 07-G3で利用者が指摘。現行画面は「プロジェクトの確認が必要です」と汎用説明のみで、現在Project-Aを表示するタイトルと候補Project-B-G3の区別、実際の判断理由（Framework設定欠落）が提示されない。対象・理由を確認できず復旧承認の誤操作につながり得る。終了要求抑止の合否とは分離する。
+- 改善候補（未承認）：既存pending_openのProjectContextとProjectOpenResultを表示元に、候補Project名・Root、および実際の判断理由を明示する。既存確認画面とOpen契約を維持し、追加の管理状態・復旧機構・公開APIを設けない。要件・表示設計・番号付きテスト仕様は別工程で確認後に確定する。製品コード未変更。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
