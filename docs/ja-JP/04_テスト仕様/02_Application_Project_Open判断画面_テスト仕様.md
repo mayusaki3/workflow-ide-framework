@@ -269,6 +269,23 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 - COV-006では既存の可視性・全行・実pointer・状態比較の期待値は変更せず、各言語内でviewport×可否条件を独立実行し、失敗を集約するよう修正した。初期本文clip、対象位置、操作ラベルの実glyph bounds、clip、elided状態を診断出力。可視判定を緩めず、始めの失敗で他条件を隠さない。製品コードに変更なし。
 - coverage jobはテスト失敗で測定ステップ停止、report出力・artifact uploadなし。本変更後のCI再確認待ち。補完6番号全合格、全体100%、Windows実機8番号の完了を主張しない。
 
+#### 7.6.2 8条件の再CI結果、原因切り分け（2027-01-02）
+
+対象 `ddea803387c79a65e0fdeafb208c247d232af72d`。[Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53157549367)、[Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53157549360)。Windows (164610480668)、Linux (164610480565)、macOS (164610480692)、coverage (164610480314) の実ログは全条件で一致。COV-001〜005および既存UT-01〜22 PASS、library 111 PASS/1 FAIL。Clippy (164610480507) PASS、fmt (164610480549) は2 hunkの整形差分。coverage reportはテスト失敗により未生成。
+
+| Headless viewport | 言語 | 続行可能 | 続行不可 | 停止原因 |
+|---|---|---|---|---|
+| 1400×1000 | en-US | FAIL | FAIL | 続行・取消、不可時には不可説明の描画shapeなし |
+| 1400×1000 | ja-JP | FAIL | FAIL | 同上 |
+| 640×480 | en-US | PASS | PASS | なし |
+| 640×480 | ja-JP | FAIL | FAIL | R03の短縮期待値と全文galleyの完全一致が成立しない |
+
+- 640×480 ja-JPはテスト側の期待値不一致。設計§4のOPEN-UI-R03と現行 `resources/locales/ja-JP.toml` の正本は「Framework設定のSave IDが一致しません。ProjectとFramework設定の保存識別情報が異なります。」。既存 `Language::reasons()[2]` は部分文字列テスト用の先頭1文で、COV-006のgalley完全一致には不適切だった。COV-006のみ、設計の全文を独立期待値として使用する。製品文言や既存UTの期待値を変更しない。
+- 大画面の第4frameで本文clip y=53.7〜569.7（続行可）、53.7〜623.7（不可）で全3 OS・両言語一致。小画面では53.7〜389.7。大画面では当該操作shape自体がないため単なるglyph extentの判定誤差ではない。
+- `lib.rs:3277〜3310` はroot viewportの高さから150を引いた上限をScrollAreaへ与えるが、Windowは幅だけ指定している。依存egui 0.34.3の [Window](https://github.com/emilk/egui/blob/0.34.3/crates/egui/src/containers/window.rs#L59-L65) は既定内側高さ420、[Resize](https://github.com/emilk/egui/blob/0.34.3/crates/egui/src/containers/resize.rs#L215-L288) は前frameの内容サイズへ拡張、[ScrollArea](https://github.com/emilk/egui/blob/0.34.3/crates/egui/src/containers/scroll_area.rs#L735-L800) は親の使用可能サイズと上限の小さい方を使用する。大量の内容が先に領域を占有し、後続の固定操作領域がclip外となり、次frameでのみ親が拡張される仮説と実測が整合する。最終的に可視になるか、十分な自動再描画要求があるかは第4frameの証拠だけでは未確定。
+- COV-006に最大24 frameの無入力観測を追加し、実viewport、Window外形、本文clip、各操作の可視状態、root.repaint_delayを記録する。第4frameの既存判定を維持し、後から可視になった結果で初期FAILをPASSへ変更しない。大画面の形成過程を切り分けるための診断であり実機時間や描画上限の新仕様ではない。fmtの実差分2 hunkも反映する。
+- 製品処理未変更。原因確定後、実際のWindow内利用可能領域に対して固定操作領域を先に確保し残りをスクロール本文とする表示修正案の要否を検討し、利用者の承認を得る。テスト診断の次CIは未確認。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)

@@ -2236,6 +2236,51 @@ fn cov_actions_visible(
     );
 }
 
+/// Observe each no-input frame without accepting a later layout in place of the
+/// original fourth-frame assertion. When that sample lacks actions, continue the
+/// diagnostic alone to see whether the window grows to a usable layout and if
+/// egui requests the intervening repaints.
+fn cov_trace_initial_layout(
+    f: &mut Fixture,
+    size: egui::Vec2,
+    language: Language,
+    blocked: bool,
+) -> egui::FullOutput {
+    let mut fourth = None;
+    for frame in 1..=24 {
+        let output = cov_frame(f, size, vec![]);
+        let target = cov_visible(&output, size, language.target());
+        let proceed = cov_visible(&output, size, language.proceed()).is_some();
+        let cancel = cov_visible(&output, size, language.cancel()).is_some();
+        let refusal = cov_visible(&output, size, language.denied()).is_some();
+        let ready = target.is_some() && proceed && cancel && (!blocked || refusal);
+        let window = f
+            .ctx
+            .memory(|m| m.area_rect(egui::Id::new("project_open_decision")));
+        let repaint = output
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .map(|root| root.repaint_delay);
+        eprintln!(
+            "COV-006-LAYOUT {} size={size:?} blocked={blocked} frame={frame} \
+             content={:?} window={window:?} body={:?} proceed={proceed} cancel={cancel} \
+             refusal={refusal} repaint={repaint:?}",
+            language.locale(),
+            f.ctx.content_rect(),
+            target.map(|(_, clip)| clip)
+        );
+        if frame == 4 {
+            fourth = Some(output);
+            if ready {
+                break;
+            }
+        } else if frame > 4 && ready {
+            break;
+        }
+    }
+    fourth.expect("COV-006: original fourth frame")
+}
+
 /// Run one real viewport and decision condition; the numbered test aggregates
 /// failures so an early clipping issue cannot hide the other viewport cases.
 fn cov_scroll_case(language: Language, size: egui::Vec2, blocked: bool) {
@@ -2258,7 +2303,8 @@ fn cov_scroll_case(language: Language, size: egui::Vec2, blocked: bool) {
     } else {
         converted(Some(compatibility.clone()), false)
     };
-    f.adapter.borrow_mut().consistency = inconsistent(Some(consistency.clone()), true, false, false);
+    f.adapter.borrow_mut().consistency =
+        inconsistent(Some(consistency.clone()), true, false, false);
 
     let before = f.snapshot();
     let files = f.files();
@@ -2268,7 +2314,7 @@ fn cov_scroll_case(language: Language, size: egui::Vec2, blocked: bool) {
     assert_eq!(project_open::open_can_continue(&pending.1), !blocked);
     let calls = f.adapter.borrow().calls.clone();
 
-    let first = cov_render(&mut f, size);
+    let first = cov_trace_initial_layout(&mut f, size, language, blocked);
     let (target_at_start, body) = cov_visible(&first, size, language.target())
         .expect("COV-006: initial target should be visible");
     eprintln!("COV-006 initial target bounds={target_at_start:?}, body clip={body:?}");
@@ -2289,7 +2335,12 @@ fn cov_scroll_case(language: Language, size: egui::Vec2, blocked: bool) {
         language.target().to_owned(),
         name.clone(),
         f.b.root().to_string_lossy().into_owned(),
-        language.reasons()[2].into(),
+        language
+            .choose(
+                "Framework settings Save ID does not match the Project Save ID.",
+                "Framework設定のSave IDが一致しません。ProjectとFramework設定の保存識別情報が異なります。",
+            )
+            .into(),
         language.defaults().into(),
         language.details().into(),
         "Project Save ID".into(),
@@ -2366,8 +2417,7 @@ fn cov_scroll_case(language: Language, size: egui::Vec2, blocked: bool) {
     let (target_after, new_body) = cov_visible(&output, size, language.target())
         .expect("COV-006: new decision did not return to scroll start");
     assert!(
-        ((target_after.top() - new_body.top()) - (target_at_start.top() - body.top())).abs()
-            <= 2.0,
+        ((target_after.top() - new_body.top()) - (target_at_start.top() - body.top())).abs() <= 2.0,
         "COV-006: new decision scroll start differs"
     );
     assert_eq!(cov_details(&f), [false; 5]);

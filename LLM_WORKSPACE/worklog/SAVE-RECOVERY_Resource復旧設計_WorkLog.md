@@ -617,6 +617,12 @@
 - COV-006は両言語・全3 OSとcoverageの実ログで同じCancelの完全可視位置取得失敗（旧2270行None unwrap）。初回停止のため後続条件未評価。製品不具合またはheadless観測条件の問題の区別は未確定。期待値は維持して8条件を独立実行し、body clip・action glyph bounds/clip/elidedの診断を追加した。fmtの報告差分も反映。製品コードは変更しない。
 - coverage report未生成（テスト失敗のため）。テスト仕様§7.6.1追記。再CI結果待ち。Windows実機OPEN-UI-IT-01〜08未実施、branch未計測、全体100%未達、Root異常通知、SAVE-RECOVERY残存検証、develop未マージ維持。
 
+## Open判断画面COV-006の8条件再CI・原因切り分け（2027-01-02）
+
+- `ddea803387c79a65e0fdeafb208c247d232af72d` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53157549367) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53157549360) の4 jobで同結果。COV-001〜005、UT-01〜22 PASS、COV-006 FAIL、library 111/112。COV-006は1400×1000の4条件FAIL（操作shapeなし）、640×480 en-USの2条件PASS、ja-JPの2条件FAIL（R03短縮期待値と全文galleyの完全一致不成立）。
+- 小画面ja-JPのCOV-006独立期待値を承認済み表示設計§4とLocalization正本の全文へ修正。大画面はegui 0.34.3のWindow既定高さ420、前frame内容サイズへのResize拡張、ScrollAreaが現在の親領域を消費する仕様と診断clipが整合。第4frameから後の可視化・再描画要求を確定するため、最大24 frameの無入力計測を追加し元の第4frame判定は維持する。
+- テスト仕様§7.6.2と診断コードを更新、Clippy PASS、前回fmt報告2 hunk反映。製品コードは未変更。再CIで原因確定後、表示修正の必要性・方針を利用者確認。coverage report未生成、全体100%未達、Windows実機8番号未実施、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
