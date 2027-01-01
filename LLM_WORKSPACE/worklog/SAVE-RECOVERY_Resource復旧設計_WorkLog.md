@@ -664,6 +664,12 @@
 - 利用者承認後、Windows実機IT-01開始前の準備をテスト仕様§5.1（OPEN-UI-IT-01-00）として具体化した。旧SR-UI-03-EXITのA/Bを保全し、OPEN-UI専用日時付きBackup配下にdetached source、target、5 Projectコピー、全ファイル比較基準・transcriptを用意する。製品基準は上記CI合格commitに固定する。既存verify_save_recoveryでまずR01〜R03を独立再現し、Application固有R04〜R06は後続の検証用Adapter対応が必要。
 - 旧基準CSV、コピー前後の全ファイルSHA-256、ビルドとHEADを利用者出力で確認してから故障注入・GUI操作を始める。準備結果未取得、IT-01〜08未完了。製品コード・テストコード・公開APIに変更なし。Root異常通知、SAVE-RECOVERY残存検証、100% coverage、develop未マージを維持。
 
+## Open判断画面Windows実機 IT-01準備・R01合格（2027-01-02）
+
+- テスト仕様§7.8に利用者提供の準備ログおよび実機R01の画面・Event・ファイル比較を記録した。基準 `2d2242a06846dbc198cf01dbbeb12184dea587bc`、隔離root `D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\OPEN-UI\IT01-20270102-021252597`、IT-01-00 PASS。旧baseline CSV 8ファイルもR01開始前に一致。
+- R01（Framework設定欠落）PASS。日本語・暗色Themeでmetadata名Project-B、Root全文、固有理由、既定値使用、続行／取消、詳細なしを確認。判断待ちではA・saved-A・1/1を保持。取消後の通常終了でAのCloseRequestedを確認、OPEN_ATTEMPT/OPEN_SUCCESS/Openedは各1、SAVE/OPEN_FAILEDは各0、終了順序正常。ExitCode値は空欄で数値未確認。終了後の独立コピー19ファイル＋旧A/B 8ファイル一致。退避済み設定・注入後基準・EventログはR01証跡ディレクトリに保持。
+- 次工程はIT-01-R02、続いてR03の独立検証。IT-01全体・IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、100% coverage未達を維持。今回の更新はドキュメントのみ、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

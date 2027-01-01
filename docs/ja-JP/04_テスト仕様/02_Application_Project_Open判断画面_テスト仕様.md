@@ -369,6 +369,17 @@ Coverage artifact [18413233455](https://github.com/mayusaki3/workflow-ide-framew
 
 利用者承認を受けてWindows実機準備を§5.1に具体化した。製品コードおよび自動テストは変更しない。実機結果は未取得。develop未マージ。
 
+### 7.8 Windows実機 IT-01-00／IT-01-R01（2027-01-02）
+
+製品基準 `2d2242a06846dbc198cf01dbbeb12184dea587bc`、隔離検証root `D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\OPEN-UI\IT01-20270102-021252597`。利用者提示の準備・R01 transcriptおよび判断待ち画面（スクリーンショット 2027-01-02 085535.webp）を照合した。
+
+- IT-01-00：PASS。Git 2.51.0.windows.1、rustc/cargo 1.95.0、detached HEAD一致、既存A/Bと独立コピー5件の全ファイル比較・Windowsビルド・準備前後の旧A/B保全を確認。実行ファイル SHA-256 `0A1C5BB3325492FA88C02D3771688CF420FB7631B06F4235DC8619BBF51FC2DA`、Cargo.lock SHA-256 `5706895CDFE367D42E3E6D43E159757E6F73B7C52BA4781467DC9B2CA4B2159C`。R01開始前に上記2件および旧baseline CSVの8ファイルのSHA-256一致を再確認。
+- IT-01-R01：PASS。R01専用コピーのみのFramework設定をProject外へ退避し、退避ファイルのSHA-256 `0735CC01DA6961B439D1DB610E130613BF7E0905EC308B56756A93F1CA142F24` が元に一致。故障注入後3ファイルの比較基準を採取。
+- 日本語・暗色Themeの実画面でmetadata名 Project-B、候補Root全文（折り返しあり）、設定欠落理由、既定値使用説明、続行／キャンセルの同時可視、詳細展開なしを確認。判断待ち時のタイトルはProject-A、Payload saved-A、Open success/attempt 1/1、Fail Open OFF、Registry/PanelはAを表示。画面は通常サイズの単一条件でありIT-05の全条件を代替しない。
+- EventログでAのINSPECT/CHECK/OPEN_ATTEMPT/OPEN_SUCCESS/Openedを確認。B-R01はINSPECT/CHECKのみ。全試行でOPEN_ATTEMPT 1、OPEN_SUCCESS 1、Opened 1、SAVE 0、OPEN_FAILED 0。取消後の通常終了ではApplication CloseRequested → Project CloseRequested（A、saved-A、1/1）→ Project Closed → Application Closing。候補未確定・A維持を確認。Process ExitCode欄は空欄のため数値未確認（Eventによる終了順序は観測済み）。
+- 終了後、独立コピー5件（故障注入済みR01の3ファイルを含む19ファイル）および旧A/B（8ファイル）の全パス・サイズ・SHA-256がそれぞれの比較基準と一致。証跡はrootの `preparation.log` と `R01\verification.log`、`R01\stdout.log`、`R01\stderr.log`、`R01\after-injection.csv` に保持。
+- IT-01はR01のみ合格、R02/R03は未実施。次は独立コピーR02のFramework設定内容異常（詳細展開／折りたたみ、取消・A保持、Event・ファイル比較）を検証する。IT-02〜08、全体カバレッジ100%、Root異常通知、SAVE-RECOVERY残存検証は未完了。develop未マージ。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)
