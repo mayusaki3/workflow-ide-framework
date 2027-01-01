@@ -623,6 +623,13 @@
 - 小画面ja-JPのCOV-006独立期待値を承認済み表示設計§4とLocalization正本の全文へ修正。大画面はegui 0.34.3のWindow既定高さ420、前frame内容サイズへのResize拡張、ScrollAreaが現在の親領域を消費する仕様と診断clipが整合。第4frameから後の可視化・再描画要求を確定するため、最大24 frameの無入力計測を追加し元の第4frame判定は維持する。
 - テスト仕様§7.6.2と診断コードを更新、Clippy PASS、前回fmt報告2 hunk反映。製品コードは未変更。再CIで原因確定後、表示修正の必要性・方針を利用者確認。coverage report未生成、全体100%未達、Windows実機8番号未実施、develop未マージ。
 
+## Open判断画面COV-006レイアウト原因特定・修正案（2027-01-02）
+
+- `9c578784e839e60e79987ead426a3289567d2293` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53164302125) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53164302005) で3 OS/coverageのログ一致。COV-001〜005・UT-01〜22 PASS、COV-006のみFAIL、111 PASS/1 FAIL。fmt/Clippy PASS。日英640×480は4条件全PASS、日本語期待値修正成立。
+- 1400×1000では続行可で第17frame、不可で第11frameに初可視。frame4 FAIL、frame3以降root repaint_delay=Duration::MAX。Windowの前frame内容高による増大（30/48 points/frame）と本文による領域占有を実測。強制的にframeを進めなければ当該dialog単独での回復は保証されず、固定操作領域の確保不備を原因と判定。実機での遅延秒数は未確定。
+- 表示設計§8.2にA案（実Window内のfooter先行確保、残りを本文、現行判定契約維持）を推奨案として記録、B案（単独の再描画追加）は非推奨。テスト仕様§7.6.3へ証拠、§7.7へCOV-006維持と新規COV-007案を記録。利用者の承認待ちでありCOV-007テストコード、製品コードの変更なし。
+- 全体100%未達、branch未計測、実機OPEN-UI-IT-01〜08未実施、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

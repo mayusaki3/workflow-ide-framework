@@ -286,6 +286,31 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 - COV-006に最大24 frameの無入力観測を追加し、実viewport、Window外形、本文clip、各操作の可視状態、root.repaint_delayを記録する。第4frameの既存判定を維持し、後から可視になった結果で初期FAILをPASSへ変更しない。大画面の形成過程を切り分けるための診断であり実機時間や描画上限の新仕様ではない。fmtの実差分2 hunkも反映する。
 - 製品処理未変更。原因確定後、実際のWindow内利用可能領域に対して固定操作領域を先に確保し残りをスクロール本文とする表示修正案の要否を検討し、利用者の承認を得る。テスト診断の次CIは未確認。
 
+#### 7.6.3 無入力frame観測結果と製品表示修正の要否（2027-01-02）
+
+検証対象 `9c578784e839e60e79987ead426a3289567d2293`。[Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53164302125)・[Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53164302005)。Windows (164631718104)、Linux (164631718000)、macOS (164631717997)、coverage (164631717539) の全jobで以下が一致。fmt (164631718034)、Clippy (164631717773) PASS。各library 111 PASS/1 FAIL、COV-001〜005と既存UT-01〜22 PASS。COV-006だけFAILのため後続integration・coverage reportは未完了。
+
+| Viewport | 日英 | Open | 第4frame | 初めて固定操作領域すべて可視 | 第3frame以降のroot repaint_delay |
+|---|---|---|---|---|---|
+| 1400×1000 | 共通 | 可 | FAIL | 第17frame | Duration::MAX |
+| 1400×1000 | 共通 | 不可 | FAIL | 第11frame | Duration::MAX |
+| 640×480 | 共通 | 可 | PASS（全試行） | 第2frame | Duration::MAX |
+| 640×480 | 共通 | 不可 | PASS（全試行） | 第2frame | Duration::MAX |
+
+- large viewportの第2〜15frame（可）でWindow下端が毎frame30 points、第2〜9frame（不可）で48 pointsずつ移動し、本文clip下端も追従して伸びる。第4frameは本文clip y=53.7〜569.7／623.7、操作shapeなし。上限のbody高さに達した次のframeで操作が描画された。eguiのResizeが前frameの内容高へ拡張し、現在利用可能領域をScrollAreaが使い切るという§7.6.2の仮説を実測が裏付けた。
+- 第3frameからheadless root repaint_delayはDuration::MAX。通常実機の別のrepaint要求（Watcher等）がある場合には進行し得るが、当該dialog単体の要求だけでは追加frameが保証されない。したがって待機frameを増やすだけでは製品の操作到達性を保証できない。実機の表示遅延秒数は未測定。
+- ja-JPのR03全文期待値修正後、640×480両可否条件は全3 OSとcoverageで全行スクロール、詳細、操作、同一／別候補再検査の期待を含めPASS。1400×1000は初期可視性でFAIL、後続の操作条件未到達。変更した診断は元の第4frameを評価しており遅延後の可視でFAILを置換していない。
+- 製品コードは未変更。表示設計§8.2へA案（操作領域先行確保）を提案し、承認後の修正対象とする。
+
+### 7.7 レイアウト修正の補完検証案（承認待ち）
+
+| テスト番号 | 操作・期待結果 |
+|---|---|
+| OPEN-UI-COV-006（既存） | 2 viewport×日英×続行可否の8条件を維持。実glyph/clip、全行到達、実操作、候補切替、旧状態／Event／ファイル比較を全件PASSさせる。第4frameの合格基準を緩和しない。初回sizing passを除き本文表示に対して固定操作領域を同時に表示し、欠落を強制追加frameで補わない。 |
+| OPEN-UI-COV-007（新規案） | A: 長文・詳細展開済みの有効な同一候補で640×480→1400×1000→640×480にviewport変更（Windows/Linux/macOS、日英、可／不可）。各サイズ変更後に操作が可視、不可説明の可視性・続行無効、詳細状態・候補不変、全行スクロール可能を確認。B: 短文のみの通常判断でも操作領域が確保されること、不要なスクロールや大きな余白がないことを既存表示情報と比較。いずれも実pointer、Event/Adapter呼出、旧状態・ファイルを確認する。後続再描画要求に依存して欠落が残らないこと。 |
+
+COV-007はテスト仕様案のみでコード未作成。利用者承認後、追加検証を先に配置してRED/既存回帰の区別を記録し、製品表示修正を開始する。分岐未計測・全体100%未達・実機IT-01〜08未実施は維持する。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)
