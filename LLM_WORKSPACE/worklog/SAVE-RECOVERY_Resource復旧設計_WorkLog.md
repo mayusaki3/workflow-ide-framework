@@ -597,6 +597,13 @@
 - Clippy job 164578200353 PASS、fmt job 164578200551 はlib.rsの改行位置2 hunkだけFAIL。元行に一致するCIのfmt出力を適用する。整形後の再CI未確認。
 - [Open commit coverage verification #35](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147254737) job 164578199927 は400/400 PASS、artifact 18403983675を出力。全体行55.35%（11963行中5341未実行）、region52.45%、function57.77%、lib.rs行24.19%。計測ソースlib.rsの追加表示関数1250〜1438は未実行行一覧への記載なし。分岐は未計測、全体100%未達。テスト仕様 §7.3へ反映。実機8番号、Windows取得不能枝条件、Root異常通知、SAVE-RECOVERY残存検証は今後の課題。develop未マージ。
 
+## Open判断画面の整形後CI確認・補完テスト設計（2027-01-01）
+
+- PR #8 HEAD `e309905fada3f81cd8ae3148288dc20b30df979a` の[Step 1 #1396](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147898900) と[Coverage #36](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147898975) を照合。3 OSとcoverage jobで各400/400 PASS（library 106、その他294）、OPEN-UI-UT-01〜22は22/22、UT-13は108組合せPASS。fmt/Clippy PASS、両workflow success。UT-03/16のWindows実環境での基準取得不能枝条件は未実施。
+- coverage artifact 18405316519のLLVM JSONを確認。全体line 55.37%（6625/11966、5341未実行）、region 52.46%（5963/11367）、function 57.77%（695/1203）。lib.rs line 24.26%（775/3194）。新設表示関数1250〜1438行のfile集約未実行region-entryなし、関連防御経路1792、3350、3357行の実行数0を確認。branch/MC/DCは総数0で未計測。全体100%要求は維持する。
+- [Open判断画面テスト仕様](../../docs/ja-JP/04_テスト仕様/02_Application_Project_Open判断画面_テスト仕様.md) §7.4へCI・coverage証拠、§7.5へOPEN-UI-COV-001〜006の補完設計を追記した。privateパス解決の制御、日英取得不能描画、3か所の内部防御経路、小さいviewportのスクロールと新候補の初期位置を対象とする。内部防御テストは外部契約と区別し、到達不能候補のために製品test hookを追加しない。
+- 次工程：利用者の補完設計承認後、追加テストコードの作成と3 OS再実行。製品コード、既存テスト期待値・Localization・既存CIには今回変更なし。分岐のnightly計測可否、全体未実行行のmodule別計画、Windows実機8番号は別工程。Root異常通知、SAVE-RECOVERY残存検証、100%未達を維持。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

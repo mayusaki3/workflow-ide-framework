@@ -192,6 +192,50 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 - coverage jobも400/400 PASS、artifact 18403983675を出力。全体line 55.35%（11963行中5341未実行）、region 52.45%、function 57.77%。lib.rs line 24.19%。計測対象のlib.rsの追加表示関数（1250〜1438）に未実行行の記載なし。ただし分岐未計測、既存の防御経路等の未実行は残るためカバレッジ100%とは判定しない。
 - 後続の整形反映CI、変更箇所のcoverage詳細確認、Windowsでの取得不能の制御可能なprivate境界の補完試験、実機8番号は別途確認する。OPEN-UI全体の合格・developへのmergeはまだ行わない。
 
+### 7.4 整形反映後のCI・カバレッジ詳細確認（2027-01-01）
+
+検証対象 `e309905fada3f81cd8ae3148288dc20b30df979a`。[Step 1 Framework Sample #1396](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147898900)、[Open commit coverage verification #36](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147898975) の実ジョブログとcoverage artifact（ID 18405316519）のLLVM JSONを照合した。
+
+| 環境 | Framework・sampleビルド | OPEN-UI-UT-01〜22 | 全Rustテスト |
+|---|---|---|---|
+| Windows (164580221923) | PASS | 22/22 PASS | 400/400 PASS |
+| Linux (164580222011) | PASS | 22/22 PASS | 400/400 PASS |
+| macOS (164580221931) | PASS | 22/22 PASS | 400/400 PASS |
+| coverage (164580221819) | 測定成功 | 22/22 PASS | 400/400 PASS |
+
+各環境でlibrary 106、integration等294、UT-13の全108組合せPASS。fmt (164580221831)、Clippy (164580221592) PASS。両workflowの結論はsuccess。UT-03/16のWindows実環境での相対Root基準取得不能は未実施。
+
+| 測定範囲 | 行（実行/総数） | region（実行/総数） | function（実行/総数） |
+|---|---|---|---|
+| 全体 | 6625/11966 (55.37%) | 5963/11367 (52.46%) | 695/1203 (57.77%) |
+| src/lib.rs | 775/3194 (24.26%) | 791/3146 (25.14%) | 77/302 (25.50%) |
+
+- JSONのfile集約segmentsで、表示用private関数1250〜1438行は計測対象の未実行region-entryなし。別instantiationや全条件分岐の実行まで保証する結果ではない。
+- 変更関連範囲では1792行（`handle_project_result` のopen_contextなし）、3350行（続行処理でController/Adapter組が成立しない）、3357行（取消処理でControllerなし）に実行数0のregion-entryが存在する。対応する防御条件は§7.5で個別に扱う。なお通常のOpenでこれらのHost不整合を生成することを仕様とはしない。
+- `open_decision_absolute_root` の取得失敗（Windowsを含む再現性のある試験）、結合後の非絶対パス拒否は、行／region実行済みだけでは全条件を確認できない。小さいviewportでの実スクロールと操作到達性、候補切替時のスクロール位置の初期化も補完対象とする。
+- JSONのbranchesは総数0、MC/DCも総数0であり、未計測。CIで使われたcargo-llvm-cov 0.9.4の[README](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.4/README.md) では `--branch` はunstable、nightlyを必要とする。現行CIを直ちに置き換えず、補完テスト後に別計測工程として対応可否・toolchain固定と計測対象を確認する案とする。現時点で分岐100%とはしない。
+- 全体未実行行5341のうち、lib.rs 2419、controller_panel.rs 629、flow_editor.rs 363、theme.rs 217、text_editor.rs 184などが残存。今回の表示改善だけで全体100%には到達しない。共通の単体テスト100%要求は変更せず、module単位で未実行対象・番号付きテスト・到達不能の根拠を別工程で整理する。除外・閾値引下げは行わない。
+
+### 7.5 実装依存補完テスト設計（承認待ち）
+
+既存22番号の期待値と公開仕様は変更しない。以下の6番号を追加候補とし、`src/open_decision_ui_tests.rs` の内部テスト（`open_ui_cov_NN_*`）に配置予定。既存private境界、子process、実egui描画、Project/Adapter fixtureを利用する。製品コード・公開API・既存CIは本工程で変更しない。テスト実装と実行は利用者承認後とする。
+
+| テスト番号 | 前提・操作（各条件は識別子付きで独立評価） | 期待結果・観測点 |
+|---|---|---|
+| OPEN-UI-COV-001 | `open_decision_absolute_root` を直接呼ぶ。A: 絶対Rootと呼出可能回数0のlookup、B: 相対Rootと絶対基準（lookup 1回、存在しない経路・親成分を含む）、C: 相対RootとErr（lookup 1回）、D: 相対Rootと相対基準（lookup 1回）。WindowsのみE: 異なるdriveのdrive-relative pathと絶対基準。 | Aは入力パスそのまま、Bは結合した絶対パス（canonicalizeや存在確認・代替Rootなし）、C/DはNone。Eは結合後も絶対でない場合にNoneとなることを固定入力で確認する。OSのcwdを変更せず全3 OSで失敗注入を実施。 |
+| OPEN-UI-COV-002 | 日英隔離processで `open_decision_target` の実描画を実行。A: 相対RootとErr、B: 相対Rootと相対基準。C: 絶対Root＋未呼出lookup、D: 相対Root＋有効な絶対基準。候補名・パスを既存の正規fixtureから用意し、全ケースで表示前後の入力を比較する。 | A/Bは選択言語の取得不能説明と元の相対Root、C/Dはフルパスと候補保存名を表示し取得不能通知なし。未定義key、代替Root、入力値変更、誤ったフルパスなし。日英の定型文はLocalizationの正本と独立期待値で照合する。直接描画境界の検証であり、Windows実機のcwd消失を再現したとは扱わない。UT-03/16維持。 |
+| OPEN-UI-COV-003 | `handle_project_result(NeedsOpenDecision(result), None)` を内部から合成入力する。A: 候補なし、B: 既存候補と展開済み詳細あり。1792行の防御経路を確認。 | Aでは新たな候補を生成せず、Bでは既存候補context/result/confirmed_dirtyおよび現在の詳細状態を上書きしない。旧Projectのsession・設定・Registry・Application、Dirty、Event/Adapter呼出、保存ファイル不変。内部防御挙動であり外部の正常Openには要求しない。 |
+| OPEN-UI-COV-004 | 続行可能な正規候補を用意し、テスト内だけでA: Controllerを一時的に外す、B: Adapterを一時的に外す（Controllerあり、unsaved通知同期済み）。実dialogへのpointer操作で続行を試みる。 | A: 保持候補をtakeせず、確定なし。B: 現行の防御経路（3350行）で既存コードどおりUI候補・詳細を解除し、Adapter確定・Opened・保存なし（内部Controller候補の破棄までは要求しない）。両条件でpanicなし。取り外した依存を復元して旧Project・Dirty・Event、A/Bのファイルを比較し、fixtureを廃棄する。異常なHost構成の挙動を固定する防御テストであり公開契約の追加や自動復旧設計は行わない。 |
+| OPEN-UI-COV-005 | 判断待ち・詳細展開済みでControllerをテスト内だけ一時的に外し、実dialogの取消ボタンを操作（3357行）。 | UI候補と詳細が解除され、panic／Adapter確定／Opened／Saveなし。依存を復元後に旧状態・保存ファイルを比較する。存在しないControllerに対するdiscard完了は主張しない。正常なController付き取消はUT-20で検証済み。 |
+| OPEN-UI-COV-006 | 実egui描画を現行1400×1000および小さい640×480 logical pointsのheadless試験条件で実行。日英、長い候補名/Root/非空reason/詳細、複数理由、続行可/不可を評価。実pointerで本文をスクロールし、必要な詳細を展開、取消後に同一または別候補を再検査する。 | 描画shapeのtext/glyph領域とclip rectを照合して全情報にスクロールで到達できること、実操作ボタンがviewport内でクリック可能であること（拒否時は取消有効・続行無効）、候補切替時に折りたたみと実スクロール位置が先頭へ戻ることを確認。スクロール操作中の旧状態・候補・Event・保存ファイルに副作用なし。サイズはheadlessの試験入力でありWindowsの実機最小サイズやTheme・フォントの見え方の保証ではない。IT-05は別途実施。 |
+
+#### 7.5.1 実装・計測の注意
+
+- COV-001/002は既存の `FnOnce` 境界を利用し製品へのtest hook追加は不要。COV-003〜005は正常なHost制御から意図的に逸脱させるテストである。依存を外した間に通常Host lifecycleや副作用を起動しないため、必要なら既存fixtureのテスト側frame処理を分離し、実 `project_dialogs` で操作する。既存テスト期待値は変更しない。
+- 3274行でpending_openを確認し、同一描画closureで参照した後、3321行のtakeまで候補を解除する処理がない。通常制御のままではtakeがNoneになる経路および3292行のexpect失敗は到達しないと評価する。到達させるためだけの製品test hookや状態変更はしない。分岐計測結果が出た後に到達性を再確認し、必要な設計判断は別途承認を得る。
+- 補完6番号を追加後、3 OS全テスト・fmt・clippyと同じcoverage workflowを再実行し、数値・0 count領域・番号別結果・未実施条件を比較する。行／region測定結果と独立条件検証を混同しない。分岐計測用nightlyについては別途承認後に検証し、計測不能・到達不能・未実施をPASSや除外に置き換えない。
+- テストコード・製品コードの変更はまだない。OPEN-UI-COV-001〜006とWindows実機OPEN-UI-IT-01〜08は未実施。Root消失時の異常通知、SAVE-RECOVERY残存検証および全体100%条件も別途維持する。develop未マージ。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)
