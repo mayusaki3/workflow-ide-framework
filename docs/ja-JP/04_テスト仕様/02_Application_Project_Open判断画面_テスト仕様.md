@@ -316,6 +316,20 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 - COV-007-B: 日英×2 viewport×続行可否の8条件で、設定欠落のみ（不可時は理由なしIncompatibleも追加）の短い実候補を検査する。第4frameに必要な全本文glyphと操作が可視であること、本文末尾glyphと最初の固定操作glyph間の距離が -1〜(2×現在のstyleのinteract_size.y + 4×item_spacing.y) logical points内であること、本文に正負のwheel入力を与えても本文clip基準の対象位置が1 point以内で不変で、全本文が可視であることを確認する。これらは余分な空白・スクロールの検出用の寛容なテスト許容値であり、新たな製品固定サイズの仕様ではない。候補・詳細・旧状態・Event・Adapter呼出・ファイルおよび最後の実操作をA同様に検査する。
 - Aの4条件とBの8条件（計12条件／OS）を独立fixtureで実行し、BはAの失敗で省略しない。全3 OS・coverage CIで既存テストも確認する。追加コード配置時点では実行結果未確認。分岐未計測・全体100%未達・実機IT-01〜08未実施は維持する。
 
+#### 7.7.1 先行RED・既存回帰の確認（2027-01-02）
+
+対象 `4c16afc521ba662714e9a8475cdb6ca6a5331457`。[Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53166227643)、[Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53166227539)。Windows (164637793381)、Linux (164637793436)、macOS (164637793281)、coverage (164637793276) の実ログで各library 111 PASS / 2 FAIL（113件）。UT-01〜22とCOV-001〜005は全22番号・5番号PASS。
+
+| 検証 | PASS / FAIL（各OSおよびcoverage） | 失敗箇所 |
+|---|---|---|
+| COV-006 | 4 / 4 | 1400×1000の日英・続行可否、第4frameで操作glyphなし |
+| COV-007-A | 0 / 4 | 640×480から1400×1000への拡大第1frameで本文clipあり、続行／取消と不可時の不可説明の描画shapeなし |
+| COV-007-B | 8 / 0 | なし |
+
+COV-007-Aの初期小画面・縮小後の段階は日英・続行可否の4条件すべてPASS。全条件で拡大時の欠落を検出しているためAの最終続行／取消は未到達。COV-007-Bの短文8条件は実操作・旧状態／Event／Adapter・ファイル比較までPASS。既存COV-006の小画面4条件も維持。初期表示に加えてviewport拡大直後にも同じ欠落が発生することを確認し、A案の表示修正対象とする。実機での視認性・遅延は未測定。
+
+fmt job 164637793039は追加テスト2 hunkの整形差分でFAIL。Clippy job 164637793372は追加テストの `Context::style()` 非推奨警告（`global_style()` へ改名）1件でFAIL。報告差分を照合してテスト側のみ修正する。期待値、観測frame、fixture、既存製品コードは変更しない。修正後CI未確認。coverage報告はテスト失敗により未生成、後続integration未実施。100%未達、branch未計測、実機IT-01〜08未実施。次工程は利用者承認後の製品表示処理の修正。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)

@@ -637,6 +637,13 @@
 - 追加テスト配置を先行し、製品コード・Localization・公開API・既存CI・developは変更しない。ローカルRust toolchainなし。次にCIでRED／既存回帰／検証側不備を区別し、結果を確認してから表示修正の承認を得る。
 - 全体100%未達、branch未計測、Windows実機OPEN-UI-IT-01〜08未実施、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持。
 
+## Open判断画面のCOV-006/007先行RED確認（2027-01-02）
+
+- `4c16afc521ba662714e9a8475cdb6ca6a5331457` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53166227643) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53166227539) でWindows/Linux/macOS/coverageの4 jobの実ログが一致。各library 111 PASS / 2 FAIL。UT-01〜22・COV-001〜005 PASS。
+- COV-006は4/8 PASS（大画面4条件FAIL）。COV-007-Aは0/4（全条件で初期小画面と縮小後の段階PASS、拡大第1frameで本文clipあり・操作shapeなし。Aの最終続行／取消未到達）、COV-007-Bは8/8 PASS（短文、実操作・状態比較まで）。初期に加えサイズ拡大時にも固定操作領域欠落の再現を確認。
+- テスト仕様§7.7.1へ結果反映。fmt 164637793039の2 hunkとClippy 164637793372の非推奨API `Context::style()` を `global_style()` へ置換する追加テスト側修正のみ反映。期待値・製品コード不変、修正後CI未確認。テスト失敗により後続integration・coverage report未実施。
+- 次工程：利用者承認後に表示処理のみA案で修正し、全件Green・coverageを確認する。実機IT-01〜08、100% coverage、branch計測、Root異常通知、SAVE-RECOVERY残存検証は未完了。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

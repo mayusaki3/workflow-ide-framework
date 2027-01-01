@@ -2472,7 +2472,9 @@ fn cov_body_clip(
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
     cov_texts(output).into_iter().find_map(|(text, clip)| {
         let clip = clip.intersect(viewport);
-        (labels.iter().any(|label| label.as_str() == text.galley.text())
+        (labels
+            .iter()
+            .any(|label| label.as_str() == text.galley.text())
             && clip.intersects(text.visual_bounding_rect()))
         .then_some(clip)
     })
@@ -2575,10 +2577,7 @@ fn cov_resize_case(language: Language, blocked: bool) {
     let small = egui::vec2(640.0, 480.0);
     let large = egui::vec2(1400.0, 1000.0);
     let mut f = Fixture::new(true);
-    let name = "Resize candidate 日本語 "
-        .repeat(16)
-        .trim_end()
-        .to_owned();
+    let name = "Resize candidate 日本語 ".repeat(16).trim_end().to_owned();
     let root = f._scratch.0.join("resize-project-root-".repeat(4));
     fs::rename(f.b.root(), &root).unwrap();
     f.b = ProjectContext::new(root);
@@ -2735,7 +2734,7 @@ fn cov_compact_case(language: Language, size: egui::Vec2, blocked: bool) {
     let gap = footer_top - last_bottom;
     // Allow separator, normal style spacing and two interaction rows. This
     // is a generous regression bound in logical points, not a fixed UI size.
-    let style = f.ctx.style();
+    let style = f.ctx.global_style();
     let spacing = &style.spacing;
     let max_gap = 2.0 * spacing.interact_size.y + 4.0 * spacing.item_spacing.y;
     assert!(
