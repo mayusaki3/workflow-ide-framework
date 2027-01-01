@@ -330,6 +330,12 @@ COV-007-Aの初期小画面・縮小後の段階は日英・続行可否の4条�
 
 fmt job 164637793039は追加テスト2 hunkの整形差分でFAIL。Clippy job 164637793372は追加テストの `Context::style()` 非推奨警告（`global_style()` へ改名）1件でFAIL。報告差分を照合してテスト側のみ修正する。期待値、観測frame、fixture、既存製品コードは変更しない。修正後CI未確認。coverage報告はテスト失敗により未生成、後続integration未実施。100%未達、branch未計測、実機IT-01〜08未実施。次工程は利用者承認後の製品表示処理の修正。
 
+#### 7.7.2 整形後RED再確認・製品修正着手（2027-01-02）
+
+対象 `03d451c228c24773cc174a81c8a650077f0fc6bc` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53166762934) および [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53166762924)。Windows (164639460996)、Linux (164639461079)、macOS (164639461083)、coverage (164639460539) の実ログで§7.7.1と同じ結果（library 111 PASS / 2 FAIL、UT-01〜22とCOV-001〜005 PASS、COV-006 4/8、COV-007-A 0/4・B 8/8）を確認した。fmt (164639461122) とClippy (164639460717) はPASS。
+
+利用者承認後、表示設計§8.2.3の製品表示修正へ進む。既存テストコード・番号・期待値は変更せず、全CI結果を確認する。実機IT-01〜08と全体coverage100%は引き続き未完了。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)

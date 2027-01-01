@@ -185,6 +185,18 @@ R04〜R06のApplication提供理由は利用者の判断に必要なため通常
 
 利用者のA案承認により、テスト仕様§7.7のCOV-006強化・COV-007追加を先行確定・配置する。実行結果確認後の製品修正は別工程とする。本案を実装済みとは扱わない。
 
+#### 8.2.3 実装対応（2027-01-02）
+
+承認に基づき、先行RED確認済みのPR #8 HEAD `03d451c228c24773cc174a81c8a650077f0fc6bc` を基準に `src/lib.rs` の表示処理だけを修正する。
+
+- `open_decision_actions` にSeparator・Open不可説明・続行／取消の共通描画を集約する。戻り値は局所的なクリック結果で、状態管理を行わない。
+- `open_decision_body_height` は同じ操作描画を実Window内容幅の独立ID・非表示・非操作のsizing子Uiで実行し、実際の最小レイアウト高さと本文後の項目間隔を計測する。親カーソル・判定状態を進めず、クリック結果は使用しない。
+- Window内容領域の下端、現在のclip下端、viewport下端から同じWindow Frameの下余白を除いた位置の最小値から、現在の内容開始位置と操作必要高を引いて本文上限を算定する。ScrollAreaは残余高さに制限し、短文時の `auto_shrink([false, true])` を維持する。極小領域での計算上の正のScrollArea高さ1 logical pointはアプリ最小サイズの新設ではない。
+- 本文の後に実操作を一度描画し、得た局所クリック結果を従来の続行／取消経路に渡す。候補、詳細、スクロール初期化、Controller/Adapter、Event、Dirty、終了抑止、Localization・公開API・保存処理を変更しない。再描画要求の追加は行わない。
+- 現行Windowの既定高さと幅制限を維持する。利用可能高さの計算は各frameで行うが、viewport全体への強制拡大は行わない。全件Greenと100% coverageを実装だけで保証せず、CIおよびWindows実機の別工程で確認する。
+
+egui 0.34.3の [Window](https://github.com/emilk/egui/blob/0.34.3/crates/egui/src/containers/window.rs)、[Resize](https://github.com/emilk/egui/blob/0.34.3/crates/egui/src/containers/resize.rs)、[Ui::new_child](https://github.com/emilk/egui/blob/0.34.3/crates/egui/src/ui.rs)、[ScrollArea](https://github.com/emilk/egui/blob/0.34.3/crates/egui/src/containers/scroll_area.rs)、[Frame](https://github.com/emilk/egui/blob/0.34.3/crates/egui/src/containers/frame.rs) を参照。
+
 ## 9. 参照元
 
 - [Application / Project仕様](02_Application_Project.md)

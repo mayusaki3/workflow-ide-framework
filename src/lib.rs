@@ -1271,6 +1271,51 @@ fn open_decision_label(ui: &mut egui::Ui, key: &str) {
     open_decision_text(ui, localization::text(key));
 }
 
+/// Draw the fixed Open decision controls and report (continue, cancel).
+/// The same layout is used for the non-interactive sizing pass and the real
+/// footer, so localized wrapping and theme spacing cannot diverge.
+fn open_decision_actions(ui: &mut egui::Ui, can_continue: bool) -> (bool, bool) {
+    ui.separator();
+    if !can_continue {
+        open_decision_label(ui, "project.attention.cannot_open");
+    }
+    ui.horizontal_wrapped(|ui| {
+        let proceed = ui
+            .add_enabled(
+                can_continue,
+                egui::Button::new(localization::text("project.attention.continue_open")),
+            )
+            .clicked();
+        let cancel = ui.button(localization::text("common.cancel")).clicked();
+        (proceed, cancel)
+    })
+    .inner
+}
+
+/// Measure the footer at the current width before allocating the scroll body.
+/// The detached, invisible child has its own widget IDs and never advances the
+/// parent's cursor or accepts input. Include the spacing after the body and
+/// respect both the actual Window content limit and the viewport/frame edge.
+fn open_decision_body_height(ui: &mut egui::Ui, can_continue: bool, viewport_bottom: f32) -> f32 {
+    let available = ui.available_rect_before_wrap();
+    let mut measure = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt("open_decision_footer_measure")
+            .max_rect(available)
+            .sizing_pass()
+            .invisible(),
+    );
+    let _ = open_decision_actions(&mut measure, can_continue);
+    let footer_height = (measure.min_size().y + ui.spacing().item_spacing.y).ceil();
+    let bottom = available
+        .bottom()
+        .min(ui.clip_rect().bottom())
+        .min(viewport_bottom);
+    // Keep a positive ScrollArea extent even in an exceptionally tiny window.
+    // This is not an application-level minimum viewport size.
+    (bottom - available.top() - footer_height).max(1.0)
+}
+
 /// Draw the inspected Project identity, never the current Project or data generation.
 /// The injected base lookup is a private boundary for testing display failure.
 fn open_decision_target(
@@ -3272,11 +3317,12 @@ impl FrameworkHost {
                 });
         }
         if self.project_ui.pending_open.is_some() {
-            // Constrain the scrollable content to the viewport, with the decision
-            // and its buttons outside the scroll area even on a small display.
-            let available = ctx.content_rect().size();
-            let width = (available.x - 32.0).clamp(200.0, 560.0);
-            let body_height = (available.y - 150.0).max(64.0);
+            // Budget from the actual Window content area, not from the viewport
+            // height alone. Keep the fixed decision controls outside the scroll.
+            let viewport = ctx.content_rect();
+            let width = (viewport.width() - 32.0).clamp(200.0, 560.0);
+            let frame = egui::Frame::window(&ctx.global_style());
+            let viewport_bottom = viewport.bottom() - frame.total_margin().bottom;
             egui::Window::new(localization::text("project.attention.title"))
                 .id(egui::Id::new("project_open_decision"))
                 .collapsible(false)
@@ -3284,6 +3330,7 @@ impl FrameworkHost {
                 .default_width(width)
                 .min_width(width)
                 .max_width(width)
+                .frame(frame)
                 .show(ctx, |ui| {
                     let (context, result, _) = self
                         .project_ui
@@ -3291,8 +3338,10 @@ impl FrameworkHost {
                         .as_ref()
                         .expect("pending Open decision");
                     let can_continue = project_open::open_can_continue(result);
+                    let body_height = open_decision_body_height(ui, can_continue, viewport_bottom);
                     let details = &mut self.project_ui.open_decision_details;
                     let mut scroll = egui::ScrollArea::vertical()
+                        .min_scrolled_height(1.0)
                         .max_height(body_height)
                         .auto_shrink([false, true]);
                     if std::mem::take(&mut details.reset_scroll) {
@@ -3303,60 +3352,48 @@ impl FrameworkHost {
                         ui.separator();
                         open_decision_reasons(ui, result, details);
                     });
-                    ui.separator();
-                    if !can_continue {
-                        open_decision_label(ui, "project.attention.cannot_open");
+                    let (proceed, cancel) = open_decision_actions(ui, can_continue);
+                    if proceed
+                        && self.project_controller.is_some()
+                        && let Some((context, result, confirmed_dirty)) =
+                            self.project_ui.pending_open.take()
+                    {
+                        self.project_ui.open_decision_details = OpenDecisionDetails::default();
+                        self.sync_unsaved_notifications();
+                        if let (Some(controller), Some(adapter)) = (
+                            self.project_controller.as_mut(),
+                            self.project_adapter.as_deref_mut(),
+                        ) {
+                            let outcome = controller.accept_open(
+                                context.clone(),
+                                result,
+                                adapter,
+                                confirmed_dirty,
+                            );
+                            let completed = matches!(
+                                outcome,
+                                project_controller::ProjectCommandResult::Completed
+                            );
+                            self.handle_project_result(
+                                outcome,
+                                Some((context, confirmed_dirty)),
+                            );
+                            if completed {
+                                self.record_current_project_in_history();
+                                self.restore_project_workspaces();
+                                self.emit_project_event(
+                                    project_event::ProjectEventKind::Opened,
+                                );
+                            }
+                        }
                     }
-                    ui.horizontal_wrapped(|ui| {
-                        if ui
-                            .add_enabled(
-                                can_continue,
-                                egui::Button::new(localization::text(
-                                    "project.attention.continue_open",
-                                )),
-                            )
-                            .clicked()
-                            && self.project_controller.is_some()
-                            && let Some((context, result, confirmed_dirty)) =
-                                self.project_ui.pending_open.take()
-                        {
-                            self.project_ui.open_decision_details = OpenDecisionDetails::default();
-                            self.sync_unsaved_notifications();
-                            if let (Some(controller), Some(adapter)) = (
-                                self.project_controller.as_mut(),
-                                self.project_adapter.as_deref_mut(),
-                            ) {
-                                let outcome = controller.accept_open(
-                                    context.clone(),
-                                    result,
-                                    adapter,
-                                    confirmed_dirty,
-                                );
-                                let completed = matches!(
-                                    outcome,
-                                    project_controller::ProjectCommandResult::Completed
-                                );
-                                self.handle_project_result(
-                                    outcome,
-                                    Some((context, confirmed_dirty)),
-                                );
-                                if completed {
-                                    self.record_current_project_in_history();
-                                    self.restore_project_workspaces();
-                                    self.emit_project_event(
-                                        project_event::ProjectEventKind::Opened,
-                                    );
-                                }
-                            }
+                    if cancel {
+                        self.project_ui.pending_open = None;
+                        self.project_ui.open_decision_details = OpenDecisionDetails::default();
+                        if let Some(controller) = self.project_controller.as_mut() {
+                            controller.discard_pending_open();
                         }
-                        if ui.button(localization::text("common.cancel")).clicked() {
-                            self.project_ui.pending_open = None;
-                            self.project_ui.open_decision_details = OpenDecisionDetails::default();
-                            if let Some(controller) = self.project_controller.as_mut() {
-                                controller.discard_pending_open();
-                            }
-                        }
-                    });
+                    }
                 });
         }
         if self.project_ui.show_about {

@@ -644,6 +644,13 @@
 - テスト仕様§7.7.1へ結果反映。fmt 164637793039の2 hunkとClippy 164637793372の非推奨API `Context::style()` を `global_style()` へ置換する追加テスト側修正のみ反映。期待値・製品コード不変、修正後CI未確認。テスト失敗により後続integration・coverage report未実施。
 - 次工程：利用者承認後に表示処理のみA案で修正し、全件Green・coverageを確認する。実機IT-01〜08、100% coverage、branch計測、Root異常通知、SAVE-RECOVERY残存検証は未完了。develop未マージ。
 
+## Open判断画面A案の表示処理修正（2027-01-02）
+
+- PR #8 HEAD `03d451c228c24773cc174a81c8a650077f0fc6bc` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53166762934) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53166762924) を照合。4 jobで先行RED同一（111 PASS / 2 FAIL、COV-006 4/8、COV-007-A 0/4、B 8/8、UT-01〜22、COV-001〜005 PASS）。fmt・Clippy PASS。テスト仕様§7.7.2へ記録。
+- 利用者承認に基づき、表示設計§8.2.3に対応する製品修正を `src/lib.rs` のみに配置。共通操作描画を別IDの非表示・非操作子Uiで計測し、Window実利用可能領域・clip・Frame余白から操作必要高を優先確保して残余をScrollArea上限にする。短文は自動縮小、既存Window既定高さ・幅制限は維持。再描画要求を追加しない。
+- 実クリック結果を既存の続行／取消経路へ渡す。判定ロジック、Controller、Adapter、Event、Dirty、終了、詳細状態、公開API、Localization、保存処理、追加含む全テストコードとCI設定は変更しない。ローカルRust toolchainなし、CI実行結果は次に確認する。
+- Windows実機IT-01〜08未実施、100% coverage未達、branch未計測、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
