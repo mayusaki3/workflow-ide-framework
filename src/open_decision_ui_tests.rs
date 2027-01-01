@@ -2247,6 +2247,7 @@ fn cov_trace_initial_layout(
     blocked: bool,
 ) -> egui::FullOutput {
     let mut fourth = None;
+    let mut missing_initial_actions = Vec::new();
     for frame in 1..=24 {
         let output = cov_frame(f, size, vec![]);
         let target = cov_visible(&output, size, language.target());
@@ -2269,9 +2270,16 @@ fn cov_trace_initial_layout(
             f.ctx.content_rect(),
             target.map(|(_, clip)| clip)
         );
+        if frame <= 4 && target.is_some() && !ready {
+            missing_initial_actions.push(frame);
+        }
         if frame == 4 {
             fourth = Some(output);
             if ready {
+                assert!(
+                    missing_initial_actions.is_empty(),
+                    "COV-006: visible body preceded actions in frames {missing_initial_actions:?}"
+                );
                 break;
             }
         } else if frame > 4 && ready {
@@ -2452,4 +2460,350 @@ ui_test!(open_ui_cov_06_scroll_and_reset, BOTH, |language| {
         }
     }
     assert!(failures.is_empty(), "COV-006 failed: {failures:?}");
+});
+
+/// Find a real, visible body fragment even if a resize has scrolled the
+/// target heading out of view. The returned clip is suitable for wheel input.
+fn cov_body_clip(
+    output: &egui::FullOutput,
+    size: egui::Vec2,
+    labels: &[String],
+) -> Option<egui::Rect> {
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+    cov_texts(output).into_iter().find_map(|(text, clip)| {
+        let clip = clip.intersect(viewport);
+        (labels.iter().any(|label| label.as_str() == text.galley.text())
+            && clip.intersects(text.visual_bounding_rect()))
+        .then_some(clip)
+    })
+}
+
+/// At initialization or a viewport change, reject a visible body without
+/// fixed actions on any sampled frame. Only an invisible sizing pass is allowed.
+fn cov_resize_sample(
+    f: &mut Fixture,
+    size: egui::Vec2,
+    language: Language,
+    blocked: bool,
+    labels: &[String],
+) -> egui::FullOutput {
+    let mut fourth = None;
+    for frame in 1..=4 {
+        let output = cov_frame(f, size, vec![]);
+        let body = cov_body_clip(&output, size, labels);
+        eprintln!(
+            "COV-007-LAYOUT {} size={size:?} blocked={blocked} frame={frame} body={body:?}",
+            language.locale()
+        );
+        if body.is_some() {
+            cov_actions_visible(&output, size, language, blocked);
+        }
+        if frame == 4 {
+            assert!(body.is_some(), "COV-007: no body in fourth frame");
+            cov_actions_visible(&output, size, language, blocked);
+            fourth = Some(output);
+        }
+    }
+    fourth.expect("COV-007: fourth frame")
+}
+
+/// At a new size, return to the beginning by real wheel input, then observe
+/// every wrapped glyph row with fresh row indices for that viewport.
+fn cov_resize_rows(
+    f: &mut Fixture,
+    size: egui::Vec2,
+    language: Language,
+    blocked: bool,
+    labels: &[String],
+) {
+    let mut output = cov_resize_sample(f, size, language, blocked, labels);
+    let body = cov_body_clip(&output, size, labels).expect("COV-007: missing scroll body");
+    assert!(
+        !body.contains(
+            cov_visible(&output, size, language.cancel())
+                .unwrap()
+                .0
+                .center()
+        ),
+        "COV-007-A: Cancel inside long scroll body"
+    );
+    for _ in 0..100 {
+        if cov_visible(&output, size, language.target()).is_some() {
+            break;
+        }
+        let body = cov_body_clip(&output, size, labels).expect("COV-007: missing scroll body");
+        cov_scroll(f, size, body, 96.0);
+        output = cov_render(f, size);
+        cov_actions_visible(&output, size, language, blocked);
+    }
+    assert!(
+        cov_visible(&output, size, language.target()).is_some(),
+        "COV-007: cannot scroll back to target"
+    );
+    let mut observed: BTreeMap<String, Vec<bool>> = labels
+        .iter()
+        .cloned()
+        .map(|label| (label, Vec::new()))
+        .collect();
+    let mut moved = false;
+    for _ in 0..100 {
+        cov_actions_visible(&output, size, language, blocked);
+        cov_observe_rows(&output, size, &mut observed);
+        moved |= cov_visible(&output, size, language.target()).is_none();
+        if moved
+            && observed
+                .values()
+                .all(|rows| !rows.is_empty() && rows.iter().all(|visible| *visible))
+        {
+            break;
+        }
+        let body = cov_body_clip(&output, size, labels).expect("COV-007: missing scroll body");
+        cov_scroll(f, size, body, -96.0);
+        output = cov_render(f, size);
+    }
+    assert!(moved, "COV-007: no real long-body scrolling");
+    for (label, rows) in &observed {
+        assert!(
+            !rows.is_empty() && rows.iter().all(|visible| *visible),
+            "COV-007 {size:?}: incomplete rows {rows:?} for {label:?}"
+        );
+    }
+}
+
+/// A: resize one pending long Project without replacing its expanded decision.
+fn cov_resize_case(language: Language, blocked: bool) {
+    let small = egui::vec2(640.0, 480.0);
+    let large = egui::vec2(1400.0, 1000.0);
+    let mut f = Fixture::new(true);
+    let name = "Resize candidate 日本語 "
+        .repeat(16)
+        .trim_end()
+        .to_owned();
+    let root = f._scratch.0.join("resize-project-root-".repeat(4));
+    fs::rename(f.b.root(), &root).unwrap();
+    f.b = ProjectContext::new(root);
+    fs::write(f.b.project_file_path(), metadata(&name).to_toml().unwrap()).unwrap();
+    let detail = "resize-framework-save-id-".repeat(26);
+    mismatch_on_disk(&f.b, &detail);
+    let compatibility = "Compatibility reason 日本語 segment. ".repeat(72);
+    let consistency = "Consistency reason 日本語 segment. ".repeat(56);
+    f.adapter.borrow_mut().compatibility = if blocked {
+        incompatible(Some(compatibility.clone()), false)
+    } else {
+        converted(Some(compatibility.clone()), false)
+    };
+    f.adapter.borrow_mut().consistency =
+        inconsistent(Some(consistency.clone()), true, false, false);
+    let labels = [
+        language.target().to_owned(),
+        name.clone(),
+        f.b.root().to_string_lossy().into_owned(),
+        language
+            .choose(
+                "Framework settings Save ID does not match the Project Save ID.",
+                "Framework設定のSave IDが一致しません。ProjectとFramework設定の保存識別情報が異なります。",
+            )
+            .into(),
+        language.defaults().into(),
+        language.details().into(),
+        "Project Save ID".into(),
+        PROJECT_ID.into(),
+        "Framework Save ID".into(),
+        detail,
+        language.reasons()[if blocked { 4 } else { 3 }].into(),
+        compatibility,
+        language.reasons()[5].into(),
+        consistency,
+    ];
+    let before = f.snapshot();
+    let files = f.files();
+    f.inspect(f.b.clone());
+    let pending = f.host.project_ui.pending_open.clone().unwrap();
+    assert_eq!(pending.0, f.b);
+    assert_eq!(project_open::open_can_continue(&pending.1), !blocked);
+    let calls = f.adapter.borrow().calls.clone();
+
+    // Expand once using the actual disclosure button, while still at 640x480.
+    let mut output = cov_resize_sample(&mut f, small, language, blocked, &labels);
+    assert_eq!(cov_details(&f), [false; 5]);
+    for _ in 0..100 {
+        if cov_visible(&output, small, language.details()).is_some() {
+            break;
+        }
+        let body = cov_body_clip(&output, small, &labels).expect("COV-007: missing scroll body");
+        cov_scroll(&mut f, small, body, -96.0);
+        output = cov_render(&mut f, small);
+        cov_actions_visible(&output, small, language, blocked);
+    }
+    cov_click(&mut f, small, language.details());
+    let details = [false, true, false, false, false];
+    assert_eq!(cov_details(&f), details);
+
+    // Preserve failures from each size, including the return to the small
+    // viewport; a failure at the large size cannot mask that later observation.
+    let mut failures = Vec::new();
+    for (stage, size) in [("initial", small), ("grow", large), ("shrink", small)] {
+        eprintln!(
+            "COV-007-A {} {stage} {size:?} blocked={blocked}",
+            language.locale()
+        );
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            cov_resize_rows(&mut f, size, language, blocked, &labels);
+            if blocked {
+                cov_click(&mut f, size, language.proceed());
+            }
+            assert_eq!(f.host.project_ui.pending_open, Some(pending.clone()));
+            assert_eq!(cov_details(&f), details);
+            assert_eq!(f.snapshot(), before);
+            assert_eq!(f.files(), files);
+            assert_eq!(f.adapter.borrow().calls, calls);
+            f.no_activation();
+        }))
+        .is_err()
+        {
+            failures.push(stage);
+        } else {
+            eprintln!("COV-007-A stage {stage} PASS");
+        }
+    }
+    assert!(failures.is_empty(), "COV-007-A failed stages: {failures:?}");
+    if blocked {
+        cov_click(&mut f, small, language.cancel());
+        assert_eq!(f.snapshot(), before);
+        assert_eq!(f.adapter.borrow().calls, calls);
+        f.no_activation();
+    } else {
+        cov_click(&mut f, small, language.proceed());
+        assert_opened(&f, &f.b, &name, "saved-B");
+        let mut expected_calls = calls;
+        expected_calls.push("activate");
+        assert_eq!(f.adapter.borrow().calls, expected_calls);
+    }
+    assert!(f.host.project_ui.pending_open.is_none());
+    assert_eq!(cov_details(&f), [false; 5]);
+    assert_eq!(f.files(), files);
+}
+
+/// B: a short real decision should fit without scroll input or excessive
+/// unused space between its final body glyph and the first fixed action.
+fn cov_compact_case(language: Language, size: egui::Vec2, blocked: bool) {
+    let mut f = Fixture::new(true);
+    fs::remove_file(f.b.framework_settings_path()).unwrap();
+    if blocked {
+        f.adapter.borrow_mut().compatibility = incompatible(None, false);
+    }
+    let mut labels = vec![
+        language.target().to_owned(),
+        "Project-B".into(),
+        f.b.root().to_string_lossy().into_owned(),
+        language.reasons()[0].into(),
+        language.defaults().into(),
+    ];
+    if blocked {
+        labels.push(language.reasons()[4].into());
+    }
+    let before = f.snapshot();
+    let files = f.files();
+    f.inspect(f.b.clone());
+    let pending = f.host.project_ui.pending_open.clone().unwrap();
+    assert_eq!(pending.0, f.b);
+    assert_eq!(project_open::open_can_continue(&pending.1), !blocked);
+    let calls = f.adapter.borrow().calls.clone();
+
+    let output = cov_resize_sample(&mut f, size, language, blocked, &labels);
+    let (target, body) = cov_visible(&output, size, language.target()).unwrap();
+    let last = labels.last().unwrap();
+    for label in &labels {
+        assert!(
+            cov_visible(&output, size, label).is_some(),
+            "COV-007-B: short body not fully visible: {label:?}"
+        );
+    }
+    let last_bottom = cov_visible(&output, size, last).unwrap().0.bottom();
+    let footer_top = cov_visible(
+        &output,
+        size,
+        if blocked {
+            language.denied()
+        } else {
+            language.proceed()
+        },
+    )
+    .unwrap()
+    .0
+    .top();
+    let gap = footer_top - last_bottom;
+    // Allow separator, normal style spacing and two interaction rows. This
+    // is a generous regression bound in logical points, not a fixed UI size.
+    let style = f.ctx.style();
+    let spacing = &style.spacing;
+    let max_gap = 2.0 * spacing.interact_size.y + 4.0 * spacing.item_spacing.y;
+    assert!(
+        (-1.0..=max_gap).contains(&gap),
+        "COV-007-B: body/footer gap={gap} max={max_gap}"
+    );
+
+    for delta in [-96.0, 96.0] {
+        cov_scroll(&mut f, size, body, delta);
+        let output = cov_render(&mut f, size);
+        cov_actions_visible(&output, size, language, blocked);
+        let (after, clip) = cov_visible(&output, size, language.target()).unwrap();
+        assert!(
+            ((after.top() - clip.top()) - (target.top() - body.top())).abs() <= 1.0,
+            "COV-007-B: short body scrolls unnecessarily"
+        );
+        for label in &labels {
+            assert!(cov_visible(&output, size, label).is_some());
+        }
+    }
+    if blocked {
+        cov_click(&mut f, size, language.proceed());
+    }
+    assert_eq!(f.host.project_ui.pending_open, Some(pending));
+    assert_eq!(cov_details(&f), [false; 5]);
+    assert_eq!(f.snapshot(), before);
+    assert_eq!(f.files(), files);
+    assert_eq!(f.adapter.borrow().calls, calls);
+    f.no_activation();
+
+    if blocked {
+        cov_click(&mut f, size, language.cancel());
+        assert_eq!(f.snapshot(), before);
+        assert_eq!(f.adapter.borrow().calls, calls);
+        f.no_activation();
+    } else {
+        cov_click(&mut f, size, language.proceed());
+        assert_opened(&f, &f.b, "Project-B", "saved-B");
+        let mut expected_calls = calls;
+        expected_calls.push("activate");
+        assert_eq!(f.adapter.borrow().calls, expected_calls);
+    }
+    assert!(f.host.project_ui.pending_open.is_none());
+    assert_eq!(cov_details(&f), [false; 5]);
+    assert_eq!(f.files(), files);
+}
+
+// OPEN-UI-COV-007: independent resize and compact-body locale/decision cases.
+ui_test!(open_ui_cov_07_resize_and_compact, BOTH, |language| {
+    let mut failures = Vec::new();
+    for blocked in [false, true] {
+        eprintln!("COV-007-A {} blocked={blocked}", language.locale());
+        if std::panic::catch_unwind(|| cov_resize_case(language, blocked)).is_err() {
+            failures.push(format!("A blocked={blocked}"));
+        } else {
+            eprintln!("COV-007-A {} blocked={blocked} PASS", language.locale());
+        }
+        for size in [egui::vec2(640.0, 480.0), egui::vec2(1400.0, 1000.0)] {
+            eprintln!("COV-007-B {} {size:?} blocked={blocked}", language.locale());
+            if std::panic::catch_unwind(|| cov_compact_case(language, size, blocked)).is_err() {
+                failures.push(format!("B {size:?} blocked={blocked}"));
+            } else {
+                eprintln!(
+                    "COV-007-B {} {size:?} blocked={blocked} PASS",
+                    language.locale()
+                );
+            }
+        }
+    }
+    assert!(failures.is_empty(), "COV-007 failed: {failures:?}");
 });
