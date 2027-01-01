@@ -658,6 +658,12 @@
 - coverage artifact 18413233455のLLVM JSON：全体line 55.48%（6653/11991）、region 52.57%（5987/11388）、function 57.84%（697/1205）、lib.rs line 24.95%（803/3219）。新設操作描画・本文高さ算定のファイル集約未実行region-entryなし。branch/MC/DC未計測、全体100%未達。テスト仕様§7.7.3に実結果を反映した。
 - 次工程：整形後CIを確認し、承認後Windows実機IT-01〜08へ進む。Root異常通知、SAVE-RECOVERY残存検証、全体カバレッジ100%は未完了。develop未マージ。
 
+## Open判断画面の整形後CI合格・実機検証準備（2027-01-02）
+
+- `2d2242a06846dbc198cf01dbbeb12184dea587bc` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53170400465) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53170400442) の4環境で各407/407（library 113、その他294）、OPEN-UI-UT-01〜22・COV-001〜007全PASS。fmt・ClippyもPASS。coverage report line 55.46%（6648/11986）、region 52.57%、function 57.84%、branch/MC/DC未計測。artifact 18412474876確認。全体100%未達。テスト仕様§7.7.4に記録。
+- 利用者承認後、Windows実機IT-01開始前の準備をテスト仕様§5.1（OPEN-UI-IT-01-00）として具体化した。旧SR-UI-03-EXITのA/Bを保全し、OPEN-UI専用日時付きBackup配下にdetached source、target、5 Projectコピー、全ファイル比較基準・transcriptを用意する。製品基準は上記CI合格commitに固定する。既存verify_save_recoveryでまずR01〜R03を独立再現し、Application固有R04〜R06は後続の検証用Adapter対応が必要。
+- 旧基準CSV、コピー前後の全ファイルSHA-256、ビルドとHEADを利用者出力で確認してから故障注入・GUI操作を始める。準備結果未取得、IT-01〜08未完了。製品コード・テストコード・公開APIに変更なし。Root異常通知、SAVE-RECOVERY残存検証、100% coverage、develop未マージを維持。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

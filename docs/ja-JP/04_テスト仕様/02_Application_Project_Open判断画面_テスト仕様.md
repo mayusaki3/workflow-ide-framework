@@ -119,6 +119,16 @@ Open判断待ちの状態観測には、候補context/result/confirmed_dirty、C
 | OPEN-UI-IT-07 | SR-UI-03-07-G3を拡張し、判断待ちで詳細折りたたみ/展開、Open可能/不可を個別に設定。×・Alt+F4・メニュー経由の終了要求と再要求を試み、判断取消後に終了要求。 | 判断待ち中の終了要求を既存契約どおり受理せず、候補情報・理由・詳細状態を保持し、Application CloseRequested/Closing/Project Closedおよび追加確定/Saveなし。取消後に通常終了が可能（Dirty確認に従う）。メニュー項目が既存モーダル制御で無効な場合は無効を確認、実際に要求を送信できなかった経路と区別して記録。 |
 | OPEN-UI-IT-08 | 正常Open、検査失敗、候補取消後の再検査、同一Rootの開き直しを別試行。新規判断画面・既存Project Panel/監視の動作を確認。 | 正常Openで判断画面なし、検査失敗は既存エラー、旧候補は再使用されない。成功時に既存Opened/監視対象切替が成立し、取消・失敗で旧Project保持。実機観測範囲を明示。 |
 
+### 5.1 実機準備（OPEN-UI-IT-01-00）
+
+実装・整形後CI合格済みの製品基準commit `2d2242a06846dbc198cf01dbbeb12184dea587bc` を検証用detached worktreeに固定する。Windowsの共通Backup root `D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\OPEN-UI\IT01-<日時>\` 配下へsource、target、projects、baseline、準備transcriptを分離配置する。既存SR-UI-03-EXITのsource、成果およびProject-A/Bは更新・削除しない。
+
+- 既存 `examples/verify_save_recovery.rs` は実AdapterのCompatible/Consistent、実Event、状態保持・Registry観測を提供するためIT-01に使用可能。IT-02以降のApplication固有の判定結果を要する試行は、別途検証用Adapterの対応を設計・確認する。既存製品APIを追加しない。
+- 旧A/Bの通常保存ファイル、payload、Application ID、metadata名、save_id、commit pointerおよびpending journalなしを確認する。旧baseline CSVの内容を提示し、相対パスによる全ファイルSHA-256一覧を採取する。
+- 新しいProject-A/Project-BおよびProject-B-R01/R02/R03（Bの独立コピー）を作成し、全ファイルの相対パス・サイズ・SHA-256を元と比較する。フォルダ名とProject metadata名を区別し、候補の表示名はmetadataのProject名を期待する。故障注入は本準備完了後に個別実施する。注入前後の比較基準を別々に保存する。
+- ソースのHEAD、tracked変更なし、Git/Rust/Cargo版本、`cargo build --example verify_save_recovery --target-dir <隔離target>` の成功、実行ファイルの存在・SHA-256、生成されたCargo.lockのSHA-256を記録する。Cargo.lockは現行リポジトリの管理対象外であるため、旧worktreeのlockを流用しない。実機画面起動・故障注入・保存は本準備には含めない。
+- 旧A/Bの準備前後の全ファイル一致と新しい5コピーとの一致を確認し、利用者ログを受けてからIT-01-R01を開始する。既存検証結果の保全を優先し、元Projectの欠落・差異・実行中の検証Application・作業先衝突は中断条件とする。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
@@ -352,6 +362,12 @@ fmt job 164637793039は追加テスト2 hunkの整形差分でFAIL。Clippy job 
 Coverage artifact [18413233455](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53169774197/artifacts/18413233455) の LLVM JSON で、全体line 6653/11991=55.48%（5338未実行）、region 5987/11388=52.57%、function 697/1205=57.84%、lib.rs line 803/3219=24.95%を確認した。ファイル集約の新設 `open_decision_actions`・`open_decision_body_height`（1277〜1317行）に未実行region-entryなし。JSONの実行された関数instanceはそれぞれ8174・4087回（別instanceの0回も存在する）。branch/MC/DCは総数0で未計測であり、全体100%および分岐網羅を達成したとは扱わない。
 
 実機IT-01〜08、Windows実機のサイズ・Theme視認性、Root異常通知、SAVE-RECOVERY残検証は未完了。develop未マージ。
+
+#### 7.7.4 整形後CIの確認（2027-01-02）
+
+対象 `2d2242a06846dbc198cf01dbbeb12184dea587bc` の [Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53170400465)、[Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53170400442)。Windows (164650980675)、Linux (164650980945)、macOS (164650981221)、coverage (164650980131) の4環境で各407/407（library 113、その他294）、UT-01〜22およびCOV-001〜007全PASS。fmt (164650981218)、Clippy (164650980967) PASS。coverage reportの全体line 6648/11986=55.46%（5338未実行）、region 52.57%、function 57.84%、branch/MC/DC未計測。artifact 18412474876出力確認。全体100%未達。
+
+利用者承認を受けてWindows実機準備を§5.1に具体化した。製品コードおよび自動テストは変更しない。実機結果は未取得。develop未マージ。
 
 ## 8. 参照元
 
