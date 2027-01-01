@@ -1405,7 +1405,11 @@ fn open_decision_reasons(
                 "pending_operation",
                 &mut details.pending_operation,
                 |ui| {
-                    open_decision_value(ui, "project.attention.operation_id", &journal.operation_id);
+                    open_decision_value(
+                        ui,
+                        "project.attention.operation_id",
+                        &journal.operation_id,
+                    );
                     let key = match journal.kind {
                         StoredOperationKind::Import => "project.attention.operation_import",
                         StoredOperationKind::Export => "project.attention.operation_export",
@@ -1425,12 +1429,9 @@ fn open_decision_reasons(
         PendingResourceOperationOpen::Invalid { reason } => {
             open_decision_label(ui, "project.attention.journal_invalid");
             if !reason.is_empty() {
-                open_decision_detail(
-                    ui,
-                    "invalid_journal",
-                    &mut details.invalid_journal,
-                    |ui| open_decision_value(ui, "project.attention.detail_reason", reason),
-                );
+                open_decision_detail(ui, "invalid_journal", &mut details.invalid_journal, |ui| {
+                    open_decision_value(ui, "project.attention.detail_reason", reason)
+                });
             }
         }
     }

@@ -177,6 +177,21 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 
 対象コミット `18a90f90df75a724d16f46f0a76a43b12990b6ec`。[Step 1 Framework Sample #1393](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53140703568)、[Open commit coverage verification #33](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53140703508)。fmt job 164557580339、Clippy job 164557580625はともにPASS。Windows（164557580742）、Linux（164557580845）、macOS（164557580632）およびcoverage（164557580024）の全4ジョブログで86 PASS・20 RED、UT-17/18 PASS、他20番号の表示不足によるRED、UT-13の失敗ID107件の完全一致を確認した。先行REDの再現成立。coverageはテスト失敗で測定完了せず、100%条件は維持。後続未到達条件・Windows実機未実施を合格扱いにしない。製品表示の実装へ進行可能だが利用者確認を待つ。
 
+### 7.3 製品実装後の先行CI確認（2027-01-01）
+
+対象コミット `bdc8bdc607d431089f0e8d21f02fcbd857f965bd`。[Step 1 Framework Sample #1395](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147254762)、[Open commit coverage verification #35](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147254737) を照合した。
+
+| 環境 | Framework・sampleビルド | OPEN-UI-UT-01〜22 | 全Rustテスト |
+|---|---|---|---|
+| Windows | PASS | 22/22 PASS | 400/400 PASS |
+| Linux | PASS | 22/22 PASS | 400/400 PASS |
+| macOS | PASS | 22/22 PASS | 400/400 PASS |
+
+- UT-13は3 OSで108組合せがすべてPASS（正常1・続行可能47・不可60）。UT-03/16の基準ディレクトリ取得不能はUnixのみ検証済み、Windowsでは同条件は未実施。既存テスト・新規テストの期待値を変更していない。
+- Clippy PASS、fmtは今回のlib.rsの2 hunkに限りFAIL。CIが出力した整形差分を適用し、修正後のCIで再確認する。表示挙動は変えない。
+- coverage jobも400/400 PASS、artifact 18403983675を出力。全体line 55.35%（11963行中5341未実行）、region 52.45%、function 57.77%。lib.rs line 24.19%。計測対象のlib.rsの追加表示関数（1250〜1438）に未実行行の記載なし。ただし分岐未計測、既存の防御経路等の未実行は残るためカバレッジ100%とは判定しない。
+- 後続の整形反映CI、変更箇所のcoverage詳細確認、Windowsでの取得不能の制御可能なprivate境界の補完試験、実機8番号は別途確認する。OPEN-UI全体の合格・developへのmergeはまだ行わない。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)

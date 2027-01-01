@@ -591,6 +591,12 @@
 - `src/lib.rs` のみでprivate描画処理・Root表示解決・理由別UI開閉状態を実装。新規判断時に詳細とスクロールを初期化、続行／取消時に開閉状態を破棄。候補の実Root、判定結果、`accept_open` / `discard_pending_open` / Dirty / Exitの契約は変更しない。Dialogの本文をスクロール可能とし、不可説明・操作ボタンを外側に配置。日英の既存Localizationに25 keyを追加。旧keyは保存する。
 - 表示設計 §8.1に実装対応を追記。既存テスト（OPEN-UI-UT-01〜22、APP-EXIT-UT等）の期待値・コードは本変更で変更しない。変更対象はUI、Localization、表示設計、WorkLogのみ。ローカルRust toolchainなしのためCIでfmt/clippy/全テスト/coverageを確認する。実装後のGreen、Windows実機8番号、100% coverageは未確定。Root異常通知・SAVE-RECOVERY残存検証は別課題。develop未マージ。
 
+## Open判断画面の実装後先行CI・整形修正（2027-01-01）
+
+- 実装commit `bdc8bdc607d431089f0e8d21f02fcbd857f965bd` の [Step 1 Framework Sample #1395](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147254762) の Windows（164578200491）、Linux（164578200500）、macOS（164578200516）でライブラリ・sampleのビルドと全テスト400/400 PASS（library 106、integration 294）。OPEN-UI-UT-01〜22の22番号すべてPASS、UT-13の全108組合せPASS。UT-03/16のWindowsパス取得不能枝条件は未実施。期待値・テストコード不変。
+- Clippy job 164578200353 PASS、fmt job 164578200551 はlib.rsの改行位置2 hunkだけFAIL。元行に一致するCIのfmt出力を適用する。整形後の再CI未確認。
+- [Open commit coverage verification #35](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53147254737) job 164578199927 は400/400 PASS、artifact 18403983675を出力。全体行55.35%（11963行中5341未実行）、region52.45%、function57.77%、lib.rs行24.19%。計測ソースlib.rsの追加表示関数1250〜1438は未実行行一覧への記載なし。分岐は未計測、全体100%未達。テスト仕様 §7.3へ反映。実機8番号、Windows取得不能枝条件、Root異常通知、SAVE-RECOVERY残存検証は今後の課題。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
