@@ -1,4 +1,4 @@
-//! OPEN-UI-UT-01..22: test the real FrameworkHost Open decision dialog.
+//! OPEN-UI-UT-01..22 and COV-001..006: test the real Open decision dialog.
 //! Tests use isolated subprocesses so changing the process-wide locale cannot
 //! affect other crate tests. Only disposable test Projects are written.
 
@@ -1774,6 +1774,614 @@ ui_test!(open_ui_ut_22_dirty_order, EN, |language| {
                     assert!(f.host.project_ui.message.is_some());
                 }
             }
+        }
+    }
+});
+
+
+/// COV-only frame: render the real dialog without invoking unrelated Host lifecycle
+/// paths while dependencies are temporarily absent. Size is in logical points.
+fn cov_frame(f: &mut Fixture, size: egui::Vec2, events: Vec<egui::Event>) -> egui::FullOutput {
+    f.time += 0.1;
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+        time: Some(f.time),
+        events,
+        ..Default::default()
+    };
+    f.ctx.run_ui(input, |ui| f.host.project_dialogs(ui.ctx()))
+}
+
+/// Let the real window and scroll state settle before sampling its output.
+fn cov_render(f: &mut Fixture, size: egui::Vec2) -> egui::FullOutput {
+    for _ in 0..3 {
+        let _ = cov_frame(f, size, vec![]);
+    }
+    cov_frame(f, size, vec![])
+}
+
+/// Preserve each text shape's actual clip rectangle, including nested shapes.
+fn cov_texts(output: &egui::FullOutput) -> Vec<(&egui::epaint::TextShape, egui::Rect)> {
+    fn collect<'a>(
+        shape: &'a egui::Shape,
+        clip: egui::Rect,
+        texts: &mut Vec<(&'a egui::epaint::TextShape, egui::Rect)>,
+    ) {
+        match shape {
+            egui::Shape::Text(text) => texts.push((text, clip)),
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    collect(shape, clip, texts);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut texts = Vec::new();
+    for shape in &output.shapes {
+        collect(&shape.shape, shape.clip_rect, &mut texts);
+    }
+    texts
+}
+
+/// Return the visible text bounds and effective clip region for an exact label.
+/// One logical point allows for the renderer's pixel rounding at a clip boundary.
+fn cov_visible(
+    output: &egui::FullOutput,
+    size: egui::Vec2,
+    label: &str,
+) -> Option<(egui::Rect, egui::Rect)> {
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+    cov_texts(output).into_iter().find_map(|(text, clip)| {
+        let rect = text.visual_bounding_rect();
+        let clip = clip.intersect(viewport);
+        (text.galley.text() == label
+            && !text.galley.elided
+            && clip.expand(1.0).contains(rect.min)
+            && clip.expand(1.0).contains(rect.max))
+        .then_some((rect, clip))
+    })
+}
+
+/// Click the actual text position only if it is within the rendered clip region.
+fn cov_click(f: &mut Fixture, size: egui::Vec2, label: &str) {
+    let output = cov_render(f, size);
+    let pos = cov_visible(&output, size, label)
+        .unwrap_or_else(|| panic!("button {label:?} not visible in {size:?}"))
+        .0
+        .center();
+    let _ = cov_frame(
+        f,
+        size,
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+    );
+    let _ = cov_frame(
+        f,
+        size,
+        vec![egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+}
+
+/// Compare every detail flag without adding production trait implementations.
+fn cov_details(f: &Fixture) -> [bool; 5] {
+    let d = &f.host.project_ui.open_decision_details;
+    [
+        d.invalid_settings,
+        d.save_id_mismatch,
+        d.pending_operation,
+        d.invalid_journal,
+        d.reset_scroll,
+    ]
+}
+
+/// Prepare a real, dirty-current-Project decision with expanded technical details.
+fn cov_pending(language: Language) -> Fixture {
+    let mut f = Fixture::new(true);
+    f.dirty(ProjectDirtyState {
+        application: true,
+        ..Default::default()
+    });
+    mismatch_on_disk(&f.b, SETTINGS_ID);
+    f.host
+        .open_project_at_confirmed(f.b.root().to_path_buf(), true);
+    let pending = f.host.project_ui.pending_open.as_ref().unwrap();
+    assert_eq!(pending.0, f.b);
+    assert!(pending.2);
+    assert!(project_open::open_can_continue(&pending.1));
+    f.click(language.details(), 0);
+    assert_eq!(cov_details(&f), [false, true, false, false, false]);
+    f
+}
+
+// OPEN-UI-COV-001: inject the base lookup without modifying process cwd.
+#[test]
+fn open_ui_cov_01_absolute_root_boundary() {
+    use std::cell::Cell;
+
+    let base = std::env::current_dir().unwrap().join("not-inspected-base");
+    let absolute = base.join("absolute-missing-root");
+    let relative = Path::new("missing-component").join("..").join("root");
+    let calls = Cell::new(0);
+    let resolved = open_decision_absolute_root(&absolute, || {
+        calls.set(calls.get() + 1);
+        Err(std::io::ErrorKind::NotFound.into())
+    });
+    assert_eq!(resolved, Some(absolute), "COV-001-A");
+    assert_eq!(calls.get(), 0, "COV-001-A");
+
+    calls.set(0);
+    assert_eq!(
+        open_decision_absolute_root(&relative, || {
+            calls.set(calls.get() + 1);
+            Ok(base.clone())
+        }),
+        Some(base.join("missing-component").join("..").join("root")),
+        "COV-001-B"
+    );
+    assert_eq!(calls.get(), 1, "COV-001-B");
+
+    calls.set(0);
+    assert_eq!(
+        open_decision_absolute_root(&relative, || {
+            calls.set(calls.get() + 1);
+            Err(std::io::ErrorKind::PermissionDenied.into())
+        }),
+        None,
+        "COV-001-C"
+    );
+    assert_eq!(calls.get(), 1, "COV-001-C");
+
+    calls.set(0);
+    assert_eq!(
+        open_decision_absolute_root(&relative, || {
+            calls.set(calls.get() + 1);
+            Ok(PathBuf::from("relative-base"))
+        }),
+        None,
+        "COV-001-D"
+    );
+    assert_eq!(calls.get(), 1, "COV-001-D");
+
+    #[cfg(windows)]
+    {
+        calls.set(0);
+        let root = Path::new(r"D:relative-root");
+        let base = PathBuf::from(r"C:\absolute-base");
+        assert!(!root.is_absolute(), "COV-001-E fixture");
+        assert!(base.is_absolute(), "COV-001-E fixture");
+        assert!(!base.join(root).is_absolute(), "COV-001-E fixture");
+        assert_eq!(
+            open_decision_absolute_root(root, || {
+                calls.set(calls.get() + 1);
+                Ok(base)
+            }),
+            None,
+            "COV-001-E"
+        );
+        assert_eq!(calls.get(), 1, "COV-001-E");
+    }
+}
+
+// OPEN-UI-COV-002: exercise the real private drawing boundary in both locales.
+ui_test!(open_ui_cov_02_target_lookup, BOTH, |language| {
+    use std::cell::Cell;
+
+    let f = Fixture::new(true);
+    let before = f.snapshot();
+    let files = f.files();
+    let mut r = result();
+    r.project_file.project.name = "Stored candidate name 日本語".into();
+    let original_result = r.clone();
+    let relative = PathBuf::from("relative candidate 日本語");
+    let base = f.b.root().to_path_buf();
+    let unavailable = language.choose(
+        "The absolute Project Root could not be determined.",
+        "Project Rootの絶対パスを取得できません。",
+    );
+    for case in ["A", "B", "C", "D"] {
+        let root = if case == "C" {
+            base.clone()
+        } else {
+            relative.clone()
+        };
+        let context = ProjectContext::new(root.clone());
+        let original_context = context.clone();
+        let ctx = egui::Context::default();
+        let calls = Cell::new(0);
+        let output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1400.0, 1000.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                let calls_before = calls.get();
+                open_decision_target(ui, &context, &r, || {
+                    calls.set(calls.get() + 1);
+                    match case {
+                        "A" => Err(std::io::ErrorKind::NotFound.into()),
+                        "B" => Ok(PathBuf::from("invalid-relative-base")),
+                        _ => Ok(base.clone()),
+                    }
+                });
+                assert_eq!(
+                    calls.get() - calls_before,
+                    if case == "C" { 0 } else { 1 },
+                    "COV-002-{case}: lookup per draw"
+                );
+            },
+        );
+        let screen = Screen::new(&output);
+        let labels: Vec<_> = screen
+            .labels
+            .iter()
+            .map(|(label, _)| label.as_str())
+            .collect();
+        let failed = case == "A" || case == "B";
+        let expected = if failed || case == "C" {
+            root
+        } else {
+            base.join(&relative)
+        };
+        assert!(labels.contains(&language.target()), "COV-002-{case}");
+        assert!(
+            labels.contains(&r.project_file.project.name.as_str()),
+            "COV-002-{case}"
+        );
+        assert!(
+            labels.contains(&expected.to_string_lossy().as_ref()),
+            "COV-002-{case}: {labels:?}"
+        );
+        assert_eq!(
+            labels.contains(&unavailable),
+            failed,
+            "COV-002-{case}: {labels:?}"
+        );
+        if failed {
+            assert!(
+                !labels.contains(&base.join(&relative).to_string_lossy().as_ref()),
+                "COV-002-{case}: fabricated absolute Root"
+            );
+        }
+        screen.lacks("project.attention.");
+        assert_eq!(calls.get() == 0, case == "C", "COV-002-{case}");
+        assert_eq!(context, original_context, "COV-002-{case}");
+        assert_eq!(r, original_result, "COV-002-{case}");
+        assert_eq!(f.snapshot(), before, "COV-002-{case}");
+        assert_eq!(f.files(), files, "COV-002-{case}");
+        assert!(f.adapter.borrow().calls.is_empty(), "COV-002-{case}");
+        f.no_activation();
+    }
+});
+
+// OPEN-UI-COV-003: absent Open context is not a public Open operation.
+ui_test!(open_ui_cov_03_missing_context, EN, |language| {
+    for (case, existing) in [("A", false), ("B", true)] {
+        let mut f = if existing {
+            cov_pending(language)
+        } else {
+            let mut f = Fixture::new(true);
+            f.dirty(ProjectDirtyState {
+                application: true,
+                ..Default::default()
+            });
+            f
+        };
+        let before = f.snapshot();
+        let files = f.files();
+        let pending = f.host.project_ui.pending_open.clone();
+        let details = cov_details(&f);
+        let calls = f.adapter.borrow().calls.clone();
+        let mut incoming = result();
+        incoming.project_file.project.name = "Unexpected context-less candidate".into();
+        incoming.framework_settings = F::MissingUseDefaults;
+        f.host
+            .handle_project_result(ProjectCommandResult::NeedsOpenDecision(incoming), None);
+        assert_eq!(f.host.project_ui.pending_open, pending, "COV-003-{case}");
+        assert_eq!(cov_details(&f), details, "COV-003-{case}");
+        assert_eq!(f.snapshot(), before, "COV-003-{case}");
+        assert_eq!(f.files(), files, "COV-003-{case}");
+        assert_eq!(f.adapter.borrow().calls, calls, "COV-003-{case}");
+        f.no_activation();
+    }
+});
+
+// OPEN-UI-COV-004: independently remove Controller or Adapter only in the fixture.
+ui_test!(open_ui_cov_04_continue_missing_dependency, EN, |language| {
+    let size = egui::vec2(1400.0, 1000.0);
+    for (case, missing_controller) in [("A", true), ("B", false)] {
+        let mut f = cov_pending(language);
+        let before = f.snapshot();
+        let files = f.files();
+        let pending = f.host.project_ui.pending_open.clone();
+        let details = cov_details(&f);
+        let calls = f.adapter.borrow().calls.clone();
+        assert_eq!(
+            f.host.unsaved_revision_seen,
+            f.host.unsaved_notification.revision(),
+            "COV-004-{case}: fixture must be synchronized"
+        );
+        if missing_controller {
+            let controller = f.host.project_controller.take().unwrap();
+            cov_click(&mut f, size, language.proceed());
+            assert_eq!(f.host.project_ui.pending_open, pending, "COV-004-A");
+            assert_eq!(cov_details(&f), details, "COV-004-A");
+            f.host.project_controller = Some(controller);
+        } else {
+            let adapter = f.host.project_adapter.take().unwrap();
+            cov_click(&mut f, size, language.proceed());
+            assert!(f.host.project_ui.pending_open.is_none(), "COV-004-B");
+            assert_eq!(cov_details(&f), [false; 5], "COV-004-B");
+            f.host.project_adapter = Some(adapter);
+        }
+        assert_eq!(f.snapshot(), before, "COV-004-{case}");
+        assert_eq!(f.files(), files, "COV-004-{case}");
+        assert_eq!(f.adapter.borrow().calls, calls, "COV-004-{case}");
+        f.no_activation();
+    }
+});
+
+// OPEN-UI-COV-005: Cancel clears UI state even with no Controller to discard.
+ui_test!(open_ui_cov_05_cancel_missing_controller, EN, |language| {
+    let mut f = cov_pending(language);
+    let before = f.snapshot();
+    let files = f.files();
+    let calls = f.adapter.borrow().calls.clone();
+    let controller = f.host.project_controller.take().unwrap();
+    cov_click(&mut f, egui::vec2(1400.0, 1000.0), language.cancel());
+    assert!(f.host.project_ui.pending_open.is_none(), "COV-005");
+    assert_eq!(cov_details(&f), [false; 5], "COV-005");
+    f.host.project_controller = Some(controller);
+    assert_eq!(f.snapshot(), before, "COV-005");
+    assert_eq!(f.files(), files, "COV-005");
+    assert_eq!(f.adapter.borrow().calls, calls, "COV-005");
+    f.no_activation();
+});
+
+/// Send genuine scroll input to the clipped body. Do not set egui scroll state.
+fn cov_scroll(f: &mut Fixture, size: egui::Vec2, body: egui::Rect, delta: f32) {
+    let _ = cov_frame(
+        f,
+        size,
+        vec![
+            egui::Event::PointerMoved(body.center()),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, delta),
+                phase: egui::TouchPhase::Move,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+    );
+}
+
+/// Record each wrapped row only when its actual glyph mesh bounds fit into the
+/// effective clip. Key by the complete original string and retain all row indices
+/// across scrolling frames; merely finding an offscreen galley is insufficient.
+fn cov_observe_rows(
+    output: &egui::FullOutput,
+    size: egui::Vec2,
+    observed: &mut BTreeMap<String, Vec<bool>>,
+) {
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+    for (text, clip) in cov_texts(output) {
+        let Some(rows) = observed.get_mut(text.galley.text()) else {
+            continue;
+        };
+        assert!(!text.galley.elided, "COV-006: truncated text");
+        assert_eq!(text.angle, 0.0, "COV-006: unexpected rotated text");
+        let clip = clip.intersect(viewport).expand(1.0);
+        if rows.is_empty() {
+            rows.resize(text.galley.rows.len(), false);
+        }
+        assert_eq!(rows.len(), text.galley.rows.len(), "COV-006: changed wrap");
+        for (index, row) in text.galley.rows.iter().enumerate() {
+            let rect = if row.visuals.mesh.is_empty() {
+                row.rect().translate(text.pos.to_vec2())
+            } else {
+                row.visuals
+                    .mesh_bounds
+                    .translate(row.pos.to_vec2() + text.pos.to_vec2())
+            };
+            if clip.contains(rect.min) && clip.contains(rect.max) {
+                rows[index] = true;
+            }
+        }
+    }
+}
+
+/// Require that a dialog's fixed action labels can be reached at every scroll
+/// position, independently of the body's currently visible reason rows.
+fn cov_actions_visible(
+    output: &egui::FullOutput,
+    size: egui::Vec2,
+    language: Language,
+    blocked: bool,
+) {
+    assert!(
+        cov_visible(output, size, language.proceed()).is_some(),
+        "COV-006: Continue outside viewport"
+    );
+    assert!(
+        cov_visible(output, size, language.cancel()).is_some(),
+        "COV-006: Cancel outside viewport"
+    );
+    if blocked {
+        assert!(
+            cov_visible(output, size, language.denied()).is_some(),
+            "COV-006: refusal explanation outside viewport"
+        );
+    }
+}
+
+// OPEN-UI-COV-006: actual scrolled glyph visibility, buttons, and decision reset.
+ui_test!(open_ui_cov_06_scroll_and_reset, BOTH, |language| {
+    for size in [egui::vec2(1400.0, 1000.0), egui::vec2(640.0, 480.0)] {
+        for blocked in [false, true] {
+            let mut f = Fixture::new(true);
+            let name = "Long candidate name 日本語 ".repeat(16).trim_end().to_owned();
+            let root = f._scratch.0.join("long-project-root-".repeat(4));
+            fs::rename(f.b.root(), &root).unwrap();
+            f.b = ProjectContext::new(root);
+            fs::write(f.b.project_file_path(), metadata(&name).to_toml().unwrap()).unwrap();
+            let detail = "framework-save-id-".repeat(26);
+            mismatch_on_disk(&f.b, &detail);
+            mismatch_on_disk(&f.a, "different-candidate-save-id");
+            let compatibility = "Compatibility reason 日本語 segment. ".repeat(72);
+            let consistency = "Consistency reason 日本語 segment. ".repeat(56);
+            f.adapter.borrow_mut().compatibility = if blocked {
+                incompatible(Some(compatibility.clone()), false)
+            } else {
+                converted(Some(compatibility.clone()), false)
+            };
+            f.adapter.borrow_mut().consistency =
+                inconsistent(Some(consistency.clone()), true, false, false);
+
+            let before = f.snapshot();
+            let files = f.files();
+            f.inspect(f.b.clone());
+            let pending = f.host.project_ui.pending_open.clone().unwrap();
+            assert_eq!(pending.0, f.b, "COV-006: real inspected candidate");
+            assert_eq!(project_open::open_can_continue(&pending.1), !blocked);
+            let calls = f.adapter.borrow().calls.clone();
+
+            let first = cov_render(&mut f, size);
+            let (target_at_start, body) = cov_visible(&first, size, language.target())
+                .expect("COV-006: initial target should be visible");
+            assert!(
+                !body.contains(
+                    cov_visible(&first, size, language.cancel())
+                        .unwrap()
+                        .0
+                        .center()
+                ),
+                "COV-006: Cancel must be outside scroll body"
+            );
+            cov_actions_visible(&first, size, language, blocked);
+            assert!(!cov_details(&f)[1], "COV-006: initial collapse");
+
+            let mut observed = BTreeMap::new();
+            for value in [
+                language.target().to_owned(),
+                name.clone(),
+                f.b.root().to_string_lossy().into_owned(),
+                language.reasons()[2].into(),
+                language.defaults().into(),
+                language.details().into(),
+                "Project Save ID".into(),
+                PROJECT_ID.into(),
+                "Framework Save ID".into(),
+                detail.clone(),
+                language.reasons()[if blocked { 4 } else { 3 }].into(),
+                compatibility.clone(),
+                language.reasons()[5].into(),
+                consistency.clone(),
+            ] {
+                observed.insert(value, Vec::new());
+            }
+
+            let mut moved = false;
+            let mut expanded = false;
+            for _ in 0..100 {
+                let output = cov_render(&mut f, size);
+                cov_actions_visible(&output, size, language, blocked);
+                cov_observe_rows(&output, size, &mut observed);
+                moved |= cov_visible(&output, size, language.target())
+                    .is_none_or(|(rect, clip)| {
+                        rect.top() - clip.top() < target_at_start.top() - body.top() - 4.0
+                    });
+                if !expanded && cov_visible(&output, size, language.details()).is_some() {
+                    cov_click(&mut f, size, language.details());
+                    assert!(cov_details(&f)[1], "COV-006: details click");
+                    expanded = true;
+                    continue;
+                }
+                if expanded
+                    && moved
+                    && observed
+                        .values()
+                        .all(|rows| !rows.is_empty() && rows.iter().all(|v| *v))
+                {
+                    break;
+                }
+                // Step is smaller than either viewport's clipped scroll area,
+                // so successive samples overlap and cannot jump over a text row.
+                cov_scroll(&mut f, size, body, -96.0);
+            }
+            assert!(moved && expanded, "COV-006: no real scroll/detail input");
+            for (label, rows) in &observed {
+                assert!(
+                    !rows.is_empty() && rows.iter().all(|visible| *visible),
+                    "COV-006 {size:?} blocked={blocked}: incomplete rows {rows:?} for {label:?}"
+                );
+            }
+            if blocked {
+                cov_click(&mut f, size, language.proceed());
+                assert_eq!(f.host.project_ui.pending_open, Some(pending.clone()));
+                assert!(cov_details(&f)[1]);
+            }
+            assert_eq!(f.host.project_ui.pending_open, Some(pending));
+            assert_eq!(f.snapshot(), before);
+            assert_eq!(f.files(), files);
+            assert_eq!(f.adapter.borrow().calls, calls);
+            f.no_activation();
+
+            cov_click(&mut f, size, language.cancel());
+            assert!(f.host.project_ui.pending_open.is_none());
+            assert_eq!(cov_details(&f), [false; 5]);
+            assert_eq!(f.snapshot(), before);
+            assert_eq!(f.files(), files);
+            assert_eq!(f.adapter.borrow().calls, calls);
+            f.no_activation();
+
+            // Exercise both same-target and different-target reinspection.
+            let target = if blocked { f.a.clone() } else { f.b.clone() };
+            f.inspect(target.clone());
+            let again = f.host.project_ui.pending_open.clone().unwrap();
+            assert_eq!(again.0, target);
+            let output = cov_render(&mut f, size);
+            let (target_after, new_body) = cov_visible(&output, size, language.target())
+                .expect("COV-006: new decision did not return to scroll start");
+            assert!(
+                ((target_after.top() - new_body.top()) - (target_at_start.top() - body.top()))
+                    .abs()
+                    <= 2.0,
+                "COV-006: new decision scroll start differs"
+            );
+            assert_eq!(cov_details(&f), [false; 5]);
+            let screen = Screen::new(&output);
+            screen.lacks(&detail);
+            cov_actions_visible(&output, size, language, blocked);
+            assert_eq!(f.snapshot(), before);
+            assert_eq!(f.files(), files);
+            f.no_activation();
+
+            if blocked {
+                cov_click(&mut f, size, language.cancel());
+                assert_eq!(f.snapshot(), before);
+                f.no_activation();
+            } else {
+                cov_click(&mut f, size, language.proceed());
+                assert_opened(&f, &target, &name, "saved-B");
+            }
+            assert!(f.host.project_ui.pending_open.is_none());
+            assert_eq!(f.files(), files);
         }
     }
 });

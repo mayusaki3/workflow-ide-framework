@@ -216,7 +216,7 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 - JSONのbranchesは総数0、MC/DCも総数0であり、未計測。CIで使われたcargo-llvm-cov 0.9.4の[README](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.4/README.md) では `--branch` はunstable、nightlyを必要とする。現行CIを直ちに置き換えず、補完テスト後に別計測工程として対応可否・toolchain固定と計測対象を確認する案とする。現時点で分岐100%とはしない。
 - 全体未実行行5341のうち、lib.rs 2419、controller_panel.rs 629、flow_editor.rs 363、theme.rs 217、text_editor.rs 184などが残存。今回の表示改善だけで全体100%には到達しない。共通の単体テスト100%要求は変更せず、module単位で未実行対象・番号付きテスト・到達不能の根拠を別工程で整理する。除外・閾値引下げは行わない。
 
-### 7.5 実装依存補完テスト設計（承認待ち）
+### 7.5 実装依存補完テスト設計（承認済み）
 
 既存22番号の期待値と公開仕様は変更しない。以下の6番号を追加候補とし、`src/open_decision_ui_tests.rs` の内部テスト（`open_ui_cov_NN_*`）に配置予定。既存private境界、子process、実egui描画、Project/Adapter fixtureを利用する。製品コード・公開API・既存CIは本工程で変更しない。テスト実装と実行は利用者承認後とする。
 
@@ -235,6 +235,23 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 - 3274行でpending_openを確認し、同一描画closureで参照した後、3321行のtakeまで候補を解除する処理がない。通常制御のままではtakeがNoneになる経路および3292行のexpect失敗は到達しないと評価する。到達させるためだけの製品test hookや状態変更はしない。分岐計測結果が出た後に到達性を再確認し、必要な設計判断は別途承認を得る。
 - 補完6番号を追加後、3 OS全テスト・fmt・clippyと同じcoverage workflowを再実行し、数値・0 count領域・番号別結果・未実施条件を比較する。行／region測定結果と独立条件検証を混同しない。分岐計測用nightlyについては別途承認後に検証し、計測不能・到達不能・未実施をPASSや除外に置き換えない。
 - テストコード・製品コードの変更はまだない。OPEN-UI-COV-001〜006とWindows実機OPEN-UI-IT-01〜08は未実施。Root消失時の異常通知、SAVE-RECOVERY残存検証および全体100%条件も別途維持する。develop未マージ。
+
+### 7.6 補完テストコード配置（2027-01-02）
+
+利用者承認によりPR #8 HEAD `ceef020d38194ab5e68cf3ae6cf6aa7925470007` の§7.5を基準に、`src/open_decision_ui_tests.rs` に6番号を追加した。既存のOPEN-UI-UT-01〜22の処理・期待値、および製品コード・公開API・Localization resource・CI設定は変更しない。
+
+| 番号 | テスト関数 | 実施方法 |
+|---|---|---|
+| COV-001 | `open_ui_cov_01_absolute_root_boundary` | private lookupの呼出回数・戻り値。A〜D共通、E Windows限定。 |
+| COV-002 | `open_ui_cov_02_target_lookup` | 日英の隔離processでA〜Dの実描画を検査。取得不能定型文は日英resourceの正本に基づく独立期待値、lookup回数は描画呼出単位で比較。 |
+| COV-003 | `open_ui_cov_03_missing_context` | Contextなしの合成結果で前後状態比較。既存候補なし／あり。 |
+| COV-004 | `open_ui_cov_04_continue_missing_dependency` | 正規候補があるfixtureのController／Adapterを一方ずつ外し、直接実dialogを描画してpointer操作。依存を復元して比較。 |
+| COV-005 | `open_ui_cov_05_cancel_missing_controller` | 正規候補、詳細展開済みでControllerなしの取消を実施。依存復元後に前後状態を比較。 |
+| COV-006 | `open_ui_cov_06_scroll_and_reset` | 日英、2 viewport、続行可／不可の8条件。実Controllerで長い候補名・Root・Application reason・Save IDを検査。実MouseWheel操作で各wrapped rowのglyph meshとclip rectの関係を確認、実pointerで詳細・取消・続行を操作。取消後の同一／別候補再検査時、先頭表示位置を本文clip基準で比較。 |
+
+- COV-003〜005は異常な内部Host構成用のテストで、外部契約の追加や自動復旧処理の変更を行わない。COV-004/005は通常のHost lifecycleを実行せず、直接実 `project_dialogs` を操作する。
+- COV-006はeguiのlogical points内の描画検証であり、物理画面、OSウィンドウ制約、Theme、実フォントの視認性評価の代替ではない。COV-001/002はWindowsの実cwd消失を再現したものではない。
+- 作業環境でRust toolchainを確認できないため、ローカルコンパイル・fmt・clippy・実行は未実施。配置数6はPASS数ではない。次に既存CIで3 OSのビルド、fmt/clippy、全テストおよびcoverage JSONを確認する。追加テストが現行製品の不具合を示す場合、その証拠を記録し、製品変更は別途設計・承認を得る。
 
 ## 8. 参照元
 

@@ -604,6 +604,13 @@
 - [Open判断画面テスト仕様](../../docs/ja-JP/04_テスト仕様/02_Application_Project_Open判断画面_テスト仕様.md) §7.4へCI・coverage証拠、§7.5へOPEN-UI-COV-001〜006の補完設計を追記した。privateパス解決の制御、日英取得不能描画、3か所の内部防御経路、小さいviewportのスクロールと新候補の初期位置を対象とする。内部防御テストは外部契約と区別し、到達不能候補のために製品test hookを追加しない。
 - 次工程：利用者の補完設計承認後、追加テストコードの作成と3 OS再実行。製品コード、既存テスト期待値・Localization・既存CIには今回変更なし。分岐のnightly計測可否、全体未実行行のmodule別計画、Windows実機8番号は別工程。Root異常通知、SAVE-RECOVERY残存検証、100%未達を維持。develop未マージ。
 
+## Open判断画面の補完テストコード配置（2027-01-02）
+
+- 利用者承認によりPR #8 HEAD `ceef020d38194ab5e68cf3ae6cf6aa7925470007` のテスト仕様§7.5に従い、`src/open_decision_ui_tests.rs` へOPEN-UI-COV-001〜006の6番号を追加。UT-01〜22の処理・期待値はそのまま維持。製品コード、公開API、Localization resource、CI設定の変更なし。
+- COV-001/002はprivate Root表示境界を使用して日英・失敗注入・Windows drive-relative等を検証。COV-003〜005は候補ContextやHost依存の欠落をテストfixture内でのみ構成し、旧Project／Dirty／Event／Adapter呼出／保存ファイルを比較する。
+- COV-006は日英×2 viewport×続行可否を実egui描画・MouseWheel・pointer操作で検証し、長文の各描画行とclip rect、詳細展開、固定操作、同一／別候補再検査後の初期位置を確認する。IT-05のWindows実画面やWindows cwd消失の代替ではない。
+- テスト仕様§7.5を承認済みとし§7.6へ配置情報を追記。Rust toolchainが作業環境にないため次工程でCIのfmt/clippy/全テスト/coverageを確認する。配置6番号は実行結果未確認。全体100%未達、branch未計測、実機OPEN-UI-IT-01〜08未実施、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
