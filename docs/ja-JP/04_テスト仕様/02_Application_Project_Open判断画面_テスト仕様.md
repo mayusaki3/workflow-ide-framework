@@ -173,6 +173,10 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 - fmtの失敗（新規テストの整形差分66 hunk）とclippyの失敗（macro呼出直前の未使用doc comment 22件）は表示要件のREDに含めない。CIの実際のrustfmt差分を元ソースと照合して適用し、当該doc commentを通常コメントに変更する。テスト期待値・製品コードは変更しない。修正後CIのfmt・clippy・同じRED再現は別途確認する。
 - coverage jobは86 PASS・20 FAILで測定ステップ終了、coverage report生成・upload未実施。後続のintegration test・カバレッジ100%・Windows実機8番号は未検証。製品実装前に必要なREDを確認し、修正後GREENで全条件を検証する。
 
+#### 7.2.1 テストコード整形修正後の再確認
+
+対象コミット `18a90f90df75a724d16f46f0a76a43b12990b6ec`。[Step 1 Framework Sample #1393](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53140703568)、[Open commit coverage verification #33](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53140703508)。fmt job 164557580339、Clippy job 164557580625はともにPASS。Windows（164557580742）、Linux（164557580845）、macOS（164557580632）およびcoverage（164557580024）の全4ジョブログで86 PASS・20 RED、UT-17/18 PASS、他20番号の表示不足によるRED、UT-13の失敗ID107件の完全一致を確認した。先行REDの再現成立。coverageはテスト失敗で測定完了せず、100%条件は維持。後続未到達条件・Windows実機未実施を合格扱いにしない。製品表示の実装へ進行可能だが利用者確認を待つ。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)

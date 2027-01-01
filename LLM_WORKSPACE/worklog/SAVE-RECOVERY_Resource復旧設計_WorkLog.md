@@ -580,6 +580,11 @@
 - [Open commit coverage verification #32](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53085205428) job 164383883717 でも86 PASS・20 FAIL。測定ステップが停止しcoverage report・artifactなし。100%未達は継続。後続integration testとWindows実機8番号、UT-03/16 Windowsのパス取得不能等未観測条件をPASSとして扱わない。
 - テスト仕様 §7.2に記録。次工程は再CIのfmt・clippyおよび同RED再現の確認、その後利用者承認により製品表示実装。Root消失時異常通知、アクセス不能、SAVE-RECOVERYの残存検証は別課題。develop未マージ。
 
+## Open判断画面の再RED確認完了（2027-01-01）
+
+- テスト・記録のみの修正commit `18a90f90df75a724d16f46f0a76a43b12990b6ec` の [Step 1 Framework Sample #1393](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53140703568) を確認。fmt job 164557580339、clippy job 164557580625 PASS。Windows/Linux/macOSのbuild成功、各library test 86 PASS・20 RED。UT-17/18以外の20番号が初回と同じ未実装表示で停止し、UT-13の107失敗IDも全件一致。
+- [Open commit coverage verification #33](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53140703508) job 164557580024も86 PASS・20 RED、同一107失敗ID。coverage reportは未出力。テスト仕様 §7.2.1へ反映。静的チェック由来の失敗解消と先行RED再現を完了した。次工程は利用者承認後の製品表示実装。未到達枝条件、Windows実機8番号、100%カバレッジ、Root異常通知、SAVE-RECOVERY残存検証は維持。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
