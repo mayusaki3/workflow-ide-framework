@@ -3374,16 +3374,11 @@ impl FrameworkHost {
                                 outcome,
                                 project_controller::ProjectCommandResult::Completed
                             );
-                            self.handle_project_result(
-                                outcome,
-                                Some((context, confirmed_dirty)),
-                            );
+                            self.handle_project_result(outcome, Some((context, confirmed_dirty)));
                             if completed {
                                 self.record_current_project_in_history();
                                 self.restore_project_workspaces();
-                                self.emit_project_event(
-                                    project_event::ProjectEventKind::Opened,
-                                );
+                                self.emit_project_event(project_event::ProjectEventKind::Opened);
                             }
                         }
                     }

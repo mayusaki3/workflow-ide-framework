@@ -336,6 +336,23 @@ fmt job 164637793039は追加テスト2 hunkの整形差分でFAIL。Clippy job 
 
 利用者承認後、表示設計§8.2.3の製品表示修正へ進む。既存テストコード・番号・期待値は変更せず、全CI結果を確認する。実機IT-01〜08と全体coverage100%は引き続き未完了。
 
+#### 7.7.3 A案実装後のGreen確認（2027-01-02）
+
+対象 `66736c5ab5986662a30fde5d5b44d59613a6b539`。[Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53169774212)、[Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53169774197)。
+
+| 環境（job ID） | UT-01〜22 | COV-001〜005 | COV-006 | COV-007-A/B | 全テスト |
+|---|---|---|---|---|---|
+| Windows (164649042866) | 22/22 | 5/5 | 8/8 | 4/4、8/8 | 407/407 |
+| Linux (164649042909) | 22/22 | 5/5 | 8/8 | 4/4、8/8 | 407/407 |
+| macOS (164649042759) | 22/22 | 5/5 | 8/8 | 4/4、8/8 | 407/407 |
+| coverage (164649042639) | 22/22 | 5/5 | 8/8 | 4/4、8/8 | 407/407 |
+
+すべてlibrary 113、その他294。COVテストの独立言語processは全条件成功時のみ親testが成功する構成であり、各環境でCOV-006/007のPASSを確認した。テストコードのBlob SHA `c0d705949b0c3a37cdb664bcaca1129759353744` は先行REDから不変。Clippy (164649042931) PASS。fmt (164649042651) は既存処理の移動に伴う2 hunkのみFAIL、指摘行を整形する。整形後CIは未確認。
+
+Coverage artifact [18413233455](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53169774197/artifacts/18413233455) の LLVM JSON で、全体line 6653/11991=55.48%（5338未実行）、region 5987/11388=52.57%、function 697/1205=57.84%、lib.rs line 803/3219=24.95%を確認した。ファイル集約の新設 `open_decision_actions`・`open_decision_body_height`（1277〜1317行）に未実行region-entryなし。JSONの実行された関数instanceはそれぞれ8174・4087回（別instanceの0回も存在する）。branch/MC/DCは総数0で未計測であり、全体100%および分岐網羅を達成したとは扱わない。
+
+実機IT-01〜08、Windows実機のサイズ・Theme視認性、Root異常通知、SAVE-RECOVERY残検証は未完了。develop未マージ。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)

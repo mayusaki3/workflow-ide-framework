@@ -651,6 +651,13 @@
 - 実クリック結果を既存の続行／取消経路へ渡す。判定ロジック、Controller、Adapter、Event、Dirty、終了、詳細状態、公開API、Localization、保存処理、追加含む全テストコードとCI設定は変更しない。ローカルRust toolchainなし、CI実行結果は次に確認する。
 - Windows実機IT-01〜08未実施、100% coverage未達、branch未計測、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持。
 
+## Open判断画面A案実装後のGreen確認（2027-01-02）
+
+- `66736c5ab5986662a30fde5d5b44d59613a6b539` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53169774212)・[Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53169774197) を照合。Windows/Linux/macOS/coverageの4環境で各407/407（library 113、その他294）PASS。UT-01〜22、COV-001〜005、COV-006 8/8、COV-007-A 4/4、B 8/8 PASS。先行REDのテストコード同一Blob SHAを確認。
+- Clippy (164649042931) PASS。fmt (164649042651) はlib.rsの既存処理移動による2 hunkの整形差分のみFAIL、報告差分を適用。整形後CIは未確認。製品処理・テスト期待値変更なし。
+- coverage artifact 18413233455のLLVM JSON：全体line 55.48%（6653/11991）、region 52.57%（5987/11388）、function 57.84%（697/1205）、lib.rs line 24.95%（803/3219）。新設操作描画・本文高さ算定のファイル集約未実行region-entryなし。branch/MC/DC未計測、全体100%未達。テスト仕様§7.7.3に実結果を反映した。
+- 次工程：整形後CIを確認し、承認後Windows実機IT-01〜08へ進む。Root異常通知、SAVE-RECOVERY残存検証、全体カバレッジ100%は未完了。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
