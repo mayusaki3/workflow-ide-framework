@@ -1778,7 +1778,6 @@ ui_test!(open_ui_ut_22_dirty_order, EN, |language| {
     }
 });
 
-
 /// COV-only frame: render the real dialog without invoking unrelated Host lifecycle
 /// paths while dependencies are temporarily absent. Size is in logical points.
 fn cov_frame(f: &mut Fixture, size: egui::Vec2, events: Vec<egui::Event>) -> egui::FullOutput {
@@ -2214,174 +2213,193 @@ fn cov_actions_visible(
     language: Language,
     blocked: bool,
 ) {
+    let mut missing = Vec::new();
+    for (label, required) in [
+        (language.proceed(), true),
+        (language.cancel(), true),
+        (language.denied(), blocked),
+    ] {
+        if required && cov_visible(output, size, label).is_none() {
+            let matching: Vec<_> = cov_texts(output)
+                .into_iter()
+                .filter(|(text, _)| text.galley.text() == label)
+                .map(|(text, clip)| (text.visual_bounding_rect(), clip, text.galley.elided))
+                .collect();
+            missing.push(format!(
+                "{label:?}: matching (glyph bounds, clip, elided) = {matching:?}"
+            ));
+        }
+    }
     assert!(
-        cov_visible(output, size, language.proceed()).is_some(),
-        "COV-006: Continue outside viewport"
+        missing.is_empty(),
+        "COV-006 {size:?} blocked={blocked}: actions not fully visible: {missing:?}"
     );
+}
+
+/// Run one real viewport and decision condition; the numbered test aggregates
+/// failures so an early clipping issue cannot hide the other viewport cases.
+fn cov_scroll_case(language: Language, size: egui::Vec2, blocked: bool) {
+    let mut f = Fixture::new(true);
+    let name = "Long candidate name 日本語 "
+        .repeat(16)
+        .trim_end()
+        .to_owned();
+    let root = f._scratch.0.join("long-project-root-".repeat(4));
+    fs::rename(f.b.root(), &root).unwrap();
+    f.b = ProjectContext::new(root);
+    fs::write(f.b.project_file_path(), metadata(&name).to_toml().unwrap()).unwrap();
+    let detail = "framework-save-id-".repeat(26);
+    mismatch_on_disk(&f.b, &detail);
+    mismatch_on_disk(&f.a, "different-candidate-save-id");
+    let compatibility = "Compatibility reason 日本語 segment. ".repeat(72);
+    let consistency = "Consistency reason 日本語 segment. ".repeat(56);
+    f.adapter.borrow_mut().compatibility = if blocked {
+        incompatible(Some(compatibility.clone()), false)
+    } else {
+        converted(Some(compatibility.clone()), false)
+    };
+    f.adapter.borrow_mut().consistency = inconsistent(Some(consistency.clone()), true, false, false);
+
+    let before = f.snapshot();
+    let files = f.files();
+    f.inspect(f.b.clone());
+    let pending = f.host.project_ui.pending_open.clone().unwrap();
+    assert_eq!(pending.0, f.b, "COV-006: real inspected candidate");
+    assert_eq!(project_open::open_can_continue(&pending.1), !blocked);
+    let calls = f.adapter.borrow().calls.clone();
+
+    let first = cov_render(&mut f, size);
+    let (target_at_start, body) = cov_visible(&first, size, language.target())
+        .expect("COV-006: initial target should be visible");
+    eprintln!("COV-006 initial target bounds={target_at_start:?}, body clip={body:?}");
+    cov_actions_visible(&first, size, language, blocked);
     assert!(
-        cov_visible(output, size, language.cancel()).is_some(),
-        "COV-006: Cancel outside viewport"
+        !body.contains(
+            cov_visible(&first, size, language.cancel())
+                .unwrap()
+                .0
+                .center()
+        ),
+        "COV-006: Cancel must be outside scroll body"
     );
-    if blocked {
+    assert!(!cov_details(&f)[1], "COV-006: initial collapse");
+
+    let mut observed = BTreeMap::new();
+    for value in [
+        language.target().to_owned(),
+        name.clone(),
+        f.b.root().to_string_lossy().into_owned(),
+        language.reasons()[2].into(),
+        language.defaults().into(),
+        language.details().into(),
+        "Project Save ID".into(),
+        PROJECT_ID.into(),
+        "Framework Save ID".into(),
+        detail.clone(),
+        language.reasons()[if blocked { 4 } else { 3 }].into(),
+        compatibility.clone(),
+        language.reasons()[5].into(),
+        consistency.clone(),
+    ] {
+        observed.insert(value, Vec::new());
+    }
+
+    let mut moved = false;
+    let mut expanded = false;
+    for _ in 0..100 {
+        let output = cov_render(&mut f, size);
+        cov_actions_visible(&output, size, language, blocked);
+        cov_observe_rows(&output, size, &mut observed);
+        moved |= cov_visible(&output, size, language.target()).is_none_or(|(rect, clip)| {
+            rect.top() - clip.top() < target_at_start.top() - body.top() - 4.0
+        });
+        if !expanded && cov_visible(&output, size, language.details()).is_some() {
+            cov_click(&mut f, size, language.details());
+            assert!(cov_details(&f)[1], "COV-006: details click");
+            expanded = true;
+            continue;
+        }
+        if expanded
+            && moved
+            && observed
+                .values()
+                .all(|rows| !rows.is_empty() && rows.iter().all(|v| *v))
+        {
+            break;
+        }
+        // Step is smaller than either viewport's clipped scroll area,
+        // so successive samples overlap and cannot jump over a text row.
+        cov_scroll(&mut f, size, body, -96.0);
+    }
+    assert!(moved && expanded, "COV-006: no real scroll/detail input");
+    for (label, rows) in &observed {
         assert!(
-            cov_visible(output, size, language.denied()).is_some(),
-            "COV-006: refusal explanation outside viewport"
+            !rows.is_empty() && rows.iter().all(|visible| *visible),
+            "COV-006 {size:?} blocked={blocked}: incomplete rows {rows:?} for {label:?}"
         );
     }
+    if blocked {
+        cov_click(&mut f, size, language.proceed());
+        assert_eq!(f.host.project_ui.pending_open, Some(pending.clone()));
+        assert!(cov_details(&f)[1]);
+    }
+    assert_eq!(f.host.project_ui.pending_open, Some(pending));
+    assert_eq!(f.snapshot(), before);
+    assert_eq!(f.files(), files);
+    assert_eq!(f.adapter.borrow().calls, calls);
+    f.no_activation();
+
+    cov_click(&mut f, size, language.cancel());
+    assert!(f.host.project_ui.pending_open.is_none());
+    assert_eq!(cov_details(&f), [false; 5]);
+    assert_eq!(f.snapshot(), before);
+    assert_eq!(f.files(), files);
+    assert_eq!(f.adapter.borrow().calls, calls);
+    f.no_activation();
+
+    // Exercise both same-target and different-target reinspection.
+    let target = if blocked { f.a.clone() } else { f.b.clone() };
+    f.inspect(target.clone());
+    let again = f.host.project_ui.pending_open.clone().unwrap();
+    assert_eq!(again.0, target);
+    let output = cov_render(&mut f, size);
+    let (target_after, new_body) = cov_visible(&output, size, language.target())
+        .expect("COV-006: new decision did not return to scroll start");
+    assert!(
+        ((target_after.top() - new_body.top()) - (target_at_start.top() - body.top())).abs()
+            <= 2.0,
+        "COV-006: new decision scroll start differs"
+    );
+    assert_eq!(cov_details(&f), [false; 5]);
+    let screen = Screen::new(&output);
+    screen.lacks(&detail);
+    cov_actions_visible(&output, size, language, blocked);
+    assert_eq!(f.snapshot(), before);
+    assert_eq!(f.files(), files);
+    f.no_activation();
+
+    if blocked {
+        cov_click(&mut f, size, language.cancel());
+        assert_eq!(f.snapshot(), before);
+        f.no_activation();
+    } else {
+        cov_click(&mut f, size, language.proceed());
+        assert_opened(&f, &target, &name, "saved-B");
+    }
+    assert!(f.host.project_ui.pending_open.is_none());
+    assert_eq!(f.files(), files);
 }
 
 // OPEN-UI-COV-006: actual scrolled glyph visibility, buttons, and decision reset.
 ui_test!(open_ui_cov_06_scroll_and_reset, BOTH, |language| {
+    let mut failures = Vec::new();
     for size in [egui::vec2(1400.0, 1000.0), egui::vec2(640.0, 480.0)] {
         for blocked in [false, true] {
-            let mut f = Fixture::new(true);
-            let name = "Long candidate name 日本語 ".repeat(16).trim_end().to_owned();
-            let root = f._scratch.0.join("long-project-root-".repeat(4));
-            fs::rename(f.b.root(), &root).unwrap();
-            f.b = ProjectContext::new(root);
-            fs::write(f.b.project_file_path(), metadata(&name).to_toml().unwrap()).unwrap();
-            let detail = "framework-save-id-".repeat(26);
-            mismatch_on_disk(&f.b, &detail);
-            mismatch_on_disk(&f.a, "different-candidate-save-id");
-            let compatibility = "Compatibility reason 日本語 segment. ".repeat(72);
-            let consistency = "Consistency reason 日本語 segment. ".repeat(56);
-            f.adapter.borrow_mut().compatibility = if blocked {
-                incompatible(Some(compatibility.clone()), false)
-            } else {
-                converted(Some(compatibility.clone()), false)
-            };
-            f.adapter.borrow_mut().consistency =
-                inconsistent(Some(consistency.clone()), true, false, false);
-
-            let before = f.snapshot();
-            let files = f.files();
-            f.inspect(f.b.clone());
-            let pending = f.host.project_ui.pending_open.clone().unwrap();
-            assert_eq!(pending.0, f.b, "COV-006: real inspected candidate");
-            assert_eq!(project_open::open_can_continue(&pending.1), !blocked);
-            let calls = f.adapter.borrow().calls.clone();
-
-            let first = cov_render(&mut f, size);
-            let (target_at_start, body) = cov_visible(&first, size, language.target())
-                .expect("COV-006: initial target should be visible");
-            assert!(
-                !body.contains(
-                    cov_visible(&first, size, language.cancel())
-                        .unwrap()
-                        .0
-                        .center()
-                ),
-                "COV-006: Cancel must be outside scroll body"
-            );
-            cov_actions_visible(&first, size, language, blocked);
-            assert!(!cov_details(&f)[1], "COV-006: initial collapse");
-
-            let mut observed = BTreeMap::new();
-            for value in [
-                language.target().to_owned(),
-                name.clone(),
-                f.b.root().to_string_lossy().into_owned(),
-                language.reasons()[2].into(),
-                language.defaults().into(),
-                language.details().into(),
-                "Project Save ID".into(),
-                PROJECT_ID.into(),
-                "Framework Save ID".into(),
-                detail.clone(),
-                language.reasons()[if blocked { 4 } else { 3 }].into(),
-                compatibility.clone(),
-                language.reasons()[5].into(),
-                consistency.clone(),
-            ] {
-                observed.insert(value, Vec::new());
+            eprintln!("COV-006 {} {size:?} blocked={blocked}", language.locale());
+            if std::panic::catch_unwind(|| cov_scroll_case(language, size, blocked)).is_err() {
+                failures.push(format!("{size:?} blocked={blocked}"));
             }
-
-            let mut moved = false;
-            let mut expanded = false;
-            for _ in 0..100 {
-                let output = cov_render(&mut f, size);
-                cov_actions_visible(&output, size, language, blocked);
-                cov_observe_rows(&output, size, &mut observed);
-                moved |= cov_visible(&output, size, language.target())
-                    .is_none_or(|(rect, clip)| {
-                        rect.top() - clip.top() < target_at_start.top() - body.top() - 4.0
-                    });
-                if !expanded && cov_visible(&output, size, language.details()).is_some() {
-                    cov_click(&mut f, size, language.details());
-                    assert!(cov_details(&f)[1], "COV-006: details click");
-                    expanded = true;
-                    continue;
-                }
-                if expanded
-                    && moved
-                    && observed
-                        .values()
-                        .all(|rows| !rows.is_empty() && rows.iter().all(|v| *v))
-                {
-                    break;
-                }
-                // Step is smaller than either viewport's clipped scroll area,
-                // so successive samples overlap and cannot jump over a text row.
-                cov_scroll(&mut f, size, body, -96.0);
-            }
-            assert!(moved && expanded, "COV-006: no real scroll/detail input");
-            for (label, rows) in &observed {
-                assert!(
-                    !rows.is_empty() && rows.iter().all(|visible| *visible),
-                    "COV-006 {size:?} blocked={blocked}: incomplete rows {rows:?} for {label:?}"
-                );
-            }
-            if blocked {
-                cov_click(&mut f, size, language.proceed());
-                assert_eq!(f.host.project_ui.pending_open, Some(pending.clone()));
-                assert!(cov_details(&f)[1]);
-            }
-            assert_eq!(f.host.project_ui.pending_open, Some(pending));
-            assert_eq!(f.snapshot(), before);
-            assert_eq!(f.files(), files);
-            assert_eq!(f.adapter.borrow().calls, calls);
-            f.no_activation();
-
-            cov_click(&mut f, size, language.cancel());
-            assert!(f.host.project_ui.pending_open.is_none());
-            assert_eq!(cov_details(&f), [false; 5]);
-            assert_eq!(f.snapshot(), before);
-            assert_eq!(f.files(), files);
-            assert_eq!(f.adapter.borrow().calls, calls);
-            f.no_activation();
-
-            // Exercise both same-target and different-target reinspection.
-            let target = if blocked { f.a.clone() } else { f.b.clone() };
-            f.inspect(target.clone());
-            let again = f.host.project_ui.pending_open.clone().unwrap();
-            assert_eq!(again.0, target);
-            let output = cov_render(&mut f, size);
-            let (target_after, new_body) = cov_visible(&output, size, language.target())
-                .expect("COV-006: new decision did not return to scroll start");
-            assert!(
-                ((target_after.top() - new_body.top()) - (target_at_start.top() - body.top()))
-                    .abs()
-                    <= 2.0,
-                "COV-006: new decision scroll start differs"
-            );
-            assert_eq!(cov_details(&f), [false; 5]);
-            let screen = Screen::new(&output);
-            screen.lacks(&detail);
-            cov_actions_visible(&output, size, language, blocked);
-            assert_eq!(f.snapshot(), before);
-            assert_eq!(f.files(), files);
-            f.no_activation();
-
-            if blocked {
-                cov_click(&mut f, size, language.cancel());
-                assert_eq!(f.snapshot(), before);
-                f.no_activation();
-            } else {
-                cov_click(&mut f, size, language.proceed());
-                assert_opened(&f, &target, &name, "saved-B");
-            }
-            assert!(f.host.project_ui.pending_open.is_none());
-            assert_eq!(f.files(), files);
         }
     }
+    assert!(failures.is_empty(), "COV-006 failed: {failures:?}");
 });

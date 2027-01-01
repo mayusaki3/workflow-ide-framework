@@ -611,6 +611,12 @@
 - COV-006は日英×2 viewport×続行可否を実egui描画・MouseWheel・pointer操作で検証し、長文の各描画行とclip rect、詳細展開、固定操作、同一／別候補再検査後の初期位置を確認する。IT-05のWindows実画面やWindows cwd消失の代替ではない。
 - テスト仕様§7.5を承認済みとし§7.6へ配置情報を追記。Rust toolchainが作業環境にないため次工程でCIのfmt/clippy/全テスト/coverageを確認する。配置6番号は実行結果未確認。全体100%未達、branch未計測、実機OPEN-UI-IT-01〜08未実施、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持。
 
+## Open判断画面の補完テスト初回CI・診断追加（2027-01-02）
+
+- `d0bfa4f2e3f4b3b4a2be898013970e8c131114fd` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53156839554) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53156839585) で各library 111 PASS/1 FAIL。Windows/Linux/macOS/coverageでCOV-001〜005すべてPASS、COV-006 FAIL。既存OPEN-UI-UT-01〜22 PASS。Clippy PASS、fmtは追加テスト3 hunkの整形差分のみFAIL。
+- COV-006は両言語・全3 OSとcoverageの実ログで同じCancelの完全可視位置取得失敗（旧2270行None unwrap）。初回停止のため後続条件未評価。製品不具合またはheadless観測条件の問題の区別は未確定。期待値は維持して8条件を独立実行し、body clip・action glyph bounds/clip/elidedの診断を追加した。fmtの報告差分も反映。製品コードは変更しない。
+- coverage report未生成（テスト失敗のため）。テスト仕様§7.6.1追記。再CI結果待ち。Windows実機OPEN-UI-IT-01〜08未実施、branch未計測、全体100%未達、Root異常通知、SAVE-RECOVERY残存検証、develop未マージ維持。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

@@ -253,6 +253,22 @@ cargo test --lib open_decision_ui_tests -- --nocapture
 - COV-006はeguiのlogical points内の描画検証であり、物理画面、OSウィンドウ制約、Theme、実フォントの視認性評価の代替ではない。COV-001/002はWindowsの実cwd消失を再現したものではない。
 - 作業環境でRust toolchainを確認できないため、ローカルコンパイル・fmt・clippy・実行は未実施。配置数6はPASS数ではない。次に既存CIで3 OSのビルド、fmt/clippy、全テストおよびcoverage JSONを確認する。追加テストが現行製品の不具合を示す場合、その証拠を記録し、製品変更は別途設計・承認を得る。
 
+#### 7.6.1 初回CI・診断追加
+
+対象コミット `d0bfa4f2e3f4b3b4a2be898013970e8c131114fd` の [Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53156839554) と [Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53156839585) を確認した。
+
+| 環境 | COV-001〜005 | COV-006 | 全library |
+|---|---|---|---|
+| Windows (164608247457) | 5/5 PASS | FAIL | 111 PASS / 1 FAIL |
+| Linux (164608247701) | 5/5 PASS | FAIL | 111 PASS / 1 FAIL |
+| macOS (164608247722) | 5/5 PASS | FAIL | 111 PASS / 1 FAIL |
+| coverage (164608247723) | 5/5 PASS | FAIL | 111 PASS / 1 FAIL |
+
+- 全環境の実ログで既存OPEN-UI-UT-01〜22およびCOV-001〜005のPASSを確認。WindowsではCOV-001-Eを含む成功だがWindows実cwd消失は未実施。COV-006は日英両processで初期Cancelの完全可視位置を取得できず、旧テスト2270行のNone unwrapで停止した。後続のviewport・可否条件に到達していないため、製品不具合と断定せず、8条件の個別結果もまだ未確定。
+- Clippy (164608248031) PASS。fmt (164608247707) は追加テストの整形差分3 hunkでFAIL。報告差分を元行に照合して反映する。
+- COV-006では既存の可視性・全行・実pointer・状態比較の期待値は変更せず、各言語内でviewport×可否条件を独立実行し、失敗を集約するよう修正した。初期本文clip、対象位置、操作ラベルの実glyph bounds、clip、elided状態を診断出力。可視判定を緩めず、始めの失敗で他条件を隠さない。製品コードに変更なし。
+- coverage jobはテスト失敗で測定ステップ停止、report出力・artifact uploadなし。本変更後のCI再確認待ち。補完6番号全合格、全体100%、Windows実機8番号の完了を主張しない。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)
