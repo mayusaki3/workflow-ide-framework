@@ -157,6 +157,22 @@ Open判断待ちの状態観測には、候補context/result/confirmed_dirty、C
 cargo test --lib open_decision_ui_tests -- --nocapture
 ```
 
+### 7.2 修正前実行結果（RED、2027-01-01）
+
+対象コミット `6fb2d0260b54ac574c78bc5cc30c6e6094dab962`。GitHub Actions [Step 1 Framework Sample #1392](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53085205431) および [Open commit coverage verification #32](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53085205428) のジョブログを照合した。
+
+| 環境 | ライブラリ／サンプルビルド | 既存ライブラリ単体テスト | 新規PASS | 新規RED |
+|---|---|---|---|---|
+| Windows | PASS | 84/84 | 2/22 | 20/22 |
+| Linux | PASS | 84/84 | 2/22 | 20/22 |
+| macOS | PASS | 84/84 | 2/22 | 20/22 |
+
+- 各環境のライブラリテスト合計は106件（86 PASS、20 FAIL）。新規UT-17・UT-18は既存挙動を満たしてPASS。他20番号は候補表示・理由・詳細等が未実装であることによる期待値不一致をログで確認した。
+- UT-13は各環境で108組合せを実行、失敗IDの集合が一致（正常1 PASS・判断画面107 RED、内訳は続行可能47・不可60）。失敗した107組合せすべてで定型理由欠落を確認した。
+- UT-01〜03は対象表示または絶対Root欠落、UT-04〜12は理由欠落、UT-14〜15は詳細操作なし、UT-16は日英共通理由欠落、UT-19〜20は詳細操作なし、UT-21はR03欠落、UT-22は候補名欠落でそれぞれ停止した。途中停止後の枝条件は検証できていない。UT-02の保存世代、UT-03/16の取得不能等、未到達条件を実施済みと扱わない。
+- fmtの失敗（新規テストの整形差分66 hunk）とclippyの失敗（macro呼出直前の未使用doc comment 22件）は表示要件のREDに含めない。CIの実際のrustfmt差分を元ソースと照合して適用し、当該doc commentを通常コメントに変更する。テスト期待値・製品コードは変更しない。修正後CIのfmt・clippy・同じRED再現は別途確認する。
+- coverage jobは86 PASS・20 FAILで測定ステップ終了、coverage report生成・upload未実施。後続のintegration test・カバレッジ100%・Windows実機8番号は未検証。製品実装前に必要なREDを確認し、修正後GREENで全条件を検証する。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)

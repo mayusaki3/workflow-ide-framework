@@ -6,15 +6,24 @@ use super::*;
 use crate::{
     application_event::ApplicationEvent,
     framework_settings::{FrameworkSettings, StoredResourceEntry, StoredResourceScope},
-    project::{ApplicationMetadata, PROJECT_FORMAT_VERSION, ProjectContext, ProjectFile, ProjectMetadata},
+    project::{
+        ApplicationMetadata, PROJECT_FORMAT_VERSION, ProjectContext, ProjectFile, ProjectMetadata,
+    },
     project_adapter::ApplicationProjectAdapter,
     project_controller::{ProjectCommandResult, ProjectController},
     project_event::{ProjectEvent, ProjectEventKind},
-    project_open::{FrameworkSettingsOpen as F, PendingResourceOperationOpen as J, ProjectOpenResult},
-    project_resource::{ProjectDataCompatibility as C, ProjectDataConsistency as S, ProjectDirtyState},
+    project_open::{
+        FrameworkSettingsOpen as F, PendingResourceOperationOpen as J, ProjectOpenResult,
+    },
+    project_resource::{
+        ProjectDataCompatibility as C, ProjectDataConsistency as S, ProjectDirtyState,
+    },
     project_save::ApplicationSaveResult,
     project_save_generation::{begin_generation, generation_path, validate_and_commit_generation},
-    resource_journal::{ResourceOperationJournal, StoredApplicationJournalData, StoredExecutionRoute, StoredOperationKind},
+    resource_journal::{
+        ResourceOperationJournal, StoredApplicationJournalData, StoredExecutionRoute,
+        StoredOperationKind,
+    },
 };
 use std::{
     cell::RefCell,
@@ -113,7 +122,10 @@ impl Language {
     }
 
     fn denied(self) -> &'static str {
-        self.choose("This project cannot be opened.", "このProjectを開くことはできません。")
+        self.choose(
+            "This project cannot be opened.",
+            "このProjectを開くことはできません。",
+        )
     }
 
     fn title(self) -> &'static str {
@@ -242,8 +254,16 @@ fn legacy(context: &ProjectContext, name: &str, payload: &str) {
     fs::create_dir_all(context.framework_directory()).unwrap();
     fs::create_dir_all(context.application_directory()).unwrap();
     fs::create_dir_all(context.resource_root()).unwrap();
-    fs::write(context.project_file_path(), metadata(name).to_toml().unwrap()).unwrap();
-    fs::write(context.framework_settings_path(), settings(name).to_toml().unwrap()).unwrap();
+    fs::write(
+        context.project_file_path(),
+        metadata(name).to_toml().unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        context.framework_settings_path(),
+        settings(name).to_toml().unwrap(),
+    )
+    .unwrap();
     fs::write(context.application_directory().join("data"), payload).unwrap();
 }
 
@@ -354,7 +374,10 @@ impl ApplicationProjectAdapter for Adapter {
     ) -> Result<Option<(C, S)>, String> {
         let mut state = self.0.borrow_mut();
         state.calls.push("generation-inspect");
-        Ok(Some((state.compatibility.clone(), state.consistency.clone())))
+        Ok(Some((
+            state.compatibility.clone(),
+            state.consistency.clone(),
+        )))
     }
 
     fn open_project_data(
@@ -365,7 +388,9 @@ impl ApplicationProjectAdapter for Adapter {
     ) -> Result<(), String> {
         let mut state = self.0.borrow_mut();
         state.calls.push("activate");
-        state.opened.push((root.clone(), data.clone(), version.map(str::to_owned)));
+        state
+            .opened
+            .push((root.clone(), data.clone(), version.map(str::to_owned)));
         if state.fail_open {
             return Err("fixture activation failure".into());
         }
@@ -374,11 +399,20 @@ impl ApplicationProjectAdapter for Adapter {
         Ok(())
     }
 
-    fn save_project_data(&mut self, _: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
+    fn save_project_data(
+        &mut self,
+        _: &ProjectContext,
+        _: &str,
+    ) -> Result<ApplicationSaveResult, String> {
         panic!("Open decision must not save")
     }
 
-    fn save_project_data_as(&mut self, _: Option<&ProjectContext>, _: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
+    fn save_project_data_as(
+        &mut self,
+        _: Option<&ProjectContext>,
+        _: &ProjectContext,
+        _: &str,
+    ) -> Result<ApplicationSaveResult, String> {
         panic!("Open decision must not save as")
     }
 }
@@ -429,7 +463,11 @@ impl Screen {
     }
 
     fn text(&self) -> String {
-        self.labels.iter().map(|(label, _)| label.as_str()).collect::<Vec<_>>().join("\n")
+        self.labels
+            .iter()
+            .map(|(label, _)| label.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     fn contains(&self, value: &str) -> bool {
@@ -437,16 +475,27 @@ impl Screen {
     }
 
     fn has(&self, value: &str) {
-        assert!(self.contains(value), "expected {value:?} in:\n{}", self.text());
+        assert!(
+            self.contains(value),
+            "expected {value:?} in:\n{}",
+            self.text()
+        );
     }
 
     fn lacks(&self, value: &str) {
-        assert!(!self.contains(value), "unexpected {value:?} in:\n{}", self.text());
+        assert!(
+            !self.contains(value),
+            "unexpected {value:?} in:\n{}",
+            self.text()
+        );
     }
 
     fn position(&self, value: &str, index: usize) -> egui::Pos2 {
-        self.labels.iter().filter(|(label, _)| label == value)
-            .nth(index).map(|(_, pos)| *pos)
+        self.labels
+            .iter()
+            .filter(|(label, _)| label == value)
+            .nth(index)
+            .map(|(_, pos)| *pos)
             .unwrap_or_else(|| panic!("missing button {value:?} #{index} in:\n{}", self.text()))
     }
 }
@@ -466,7 +515,9 @@ struct Fixture {
 
 impl Fixture {
     fn new(current: bool) -> Self {
-        let scratch = Scratch::under(Path::new(&std::env::var_os(ROOT).expect("isolated child root")));
+        let scratch = Scratch::under(Path::new(
+            &std::env::var_os(ROOT).expect("isolated child root"),
+        ));
         let a = ProjectContext::new(scratch.0.join("folder-a"));
         let b = ProjectContext::new(scratch.0.join("folder-b 日本語"));
         legacy(&a, "Project-A", "saved-A");
@@ -477,16 +528,32 @@ impl Fixture {
         let prj_events = Rc::clone(&events);
         let mut app = Application::new(APP_ID, "Open decision test")
             .project_adapter(Adapter(Rc::clone(&adapter)))
-            .on_application_event(move |event| app_events.borrow_mut().push(Event::Application(event)))
-            .on_project_event(move |event| prj_events.borrow_mut().push(Event::Project(event.clone())));
+            .on_application_event(move |event| {
+                app_events.borrow_mut().push(Event::Application(event))
+            })
+            .on_project_event(move |event| {
+                prj_events.borrow_mut().push(Event::Project(event.clone()))
+            });
         let mut controller = ProjectController::new(APP_ID, "Open decision test");
         if current {
-            assert_eq!(controller.open(a.clone(), app.project_adapter.as_deref_mut().unwrap(), false), ProjectCommandResult::Completed);
+            assert_eq!(
+                controller.open(
+                    a.clone(),
+                    app.project_adapter.as_deref_mut().unwrap(),
+                    false
+                ),
+                ProjectCommandResult::Completed
+            );
         }
         adapter.borrow_mut().calls.clear();
         adapter.borrow_mut().opened.clear();
         let workspace_registry = workspace::WorkspaceRegistry::new();
-        let workspace_docks = workspace_dock::project_workspace(workspace_registry.get(workspace::DEFAULT_WORKSPACE_ID).unwrap()).unwrap();
+        let workspace_docks = workspace_dock::project_workspace(
+            workspace_registry
+                .get(workspace::DEFAULT_WORKSPACE_ID)
+                .unwrap(),
+        )
+        .unwrap();
         Self {
             host: FrameworkHost {
                 config: app.config,
@@ -569,7 +636,14 @@ impl Fixture {
     }
 
     fn dirty(&mut self, dirty: ProjectDirtyState) {
-        self.host.project_controller.as_mut().unwrap().session.as_mut().unwrap().dirty = dirty;
+        self.host
+            .project_controller
+            .as_mut()
+            .unwrap()
+            .session
+            .as_mut()
+            .unwrap()
+            .dirty = dirty;
         self.adapter.borrow_mut().active = "dirty-A".into();
     }
 
@@ -583,21 +657,34 @@ impl Fixture {
 
     /// Render the production dialog and, optionally, exercise the same native
     /// viewport logic and menu request entry as APP-EXIT-UT.
-    fn frame(&mut self, native_exit: bool, menu_exit: bool, events: Vec<egui::Event>) -> egui::FullOutput {
+    fn frame(
+        &mut self,
+        native_exit: bool,
+        menu_exit: bool,
+        events: Vec<egui::Event>,
+    ) -> egui::FullOutput {
         self.time += 0.1;
         let modifiers = events.iter().find_map(|event| match event {
             egui::Event::Key { modifiers, .. } => Some(*modifiers),
             _ => None,
         });
         let mut input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 1000.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1400.0, 1000.0),
+            )),
             time: Some(self.time),
             modifiers: modifiers.unwrap_or_default(),
             events,
             ..Default::default()
         };
         if native_exit {
-            input.viewports.entry(egui::ViewportId::ROOT).or_default().events.push(egui::ViewportEvent::Close);
+            input
+                .viewports
+                .entry(egui::ViewportId::ROOT)
+                .or_default()
+                .events
+                .push(egui::ViewportEvent::Close);
         }
         let mut frame = eframe::Frame::_new_kittest();
         self.ctx.run_ui(input, |ui| {
@@ -620,21 +707,29 @@ impl Fixture {
 
     fn click(&mut self, label: &str, index: usize) {
         let pos = self.render().position(label, index);
-        let _ = self.frame(false, false, vec![
-            egui::Event::PointerMoved(pos),
-            egui::Event::PointerButton {
+        let _ = self.frame(
+            false,
+            false,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        let _ = self.frame(
+            false,
+            false,
+            vec![egui::Event::PointerButton {
                 pos,
                 button: egui::PointerButton::Primary,
-                pressed: true,
+                pressed: false,
                 modifiers: egui::Modifiers::NONE,
-            },
-        ]);
-        let _ = self.frame(false, false, vec![egui::Event::PointerButton {
-            pos,
-            button: egui::PointerButton::Primary,
-            pressed: false,
-            modifiers: egui::Modifiers::NONE,
-        }]);
+            }],
+        );
     }
 
     /// Regression cases must exercise the old button on the RED baseline too;
@@ -642,7 +737,11 @@ impl Fixture {
     fn continue_open(&mut self, language: Language) {
         let screen = self.render();
         let old = localization::text("project.attention.open_recovery");
-        let label = if screen.labels.iter().any(|(text, _)| text == language.proceed()) {
+        let label = if screen
+            .labels
+            .iter()
+            .any(|(text, _)| text == language.proceed())
+        {
             language.proceed()
         } else {
             &old
@@ -663,9 +762,18 @@ fn reasons(screen: &Screen, language: Language, expected: &[usize], defaults: bo
     let mut previous = None;
     for &number in expected {
         let reason = language.reasons()[number - 1];
-        let offset = text.find(reason).unwrap_or_else(|| panic!("R{number:02} missing:\n{text}"));
-        assert!(previous.is_none_or(|last| last < offset), "wrong reason order:\n{text}");
-        assert_eq!(text.matches(reason).count(), 1, "duplicate reason R{number:02}");
+        let offset = text
+            .find(reason)
+            .unwrap_or_else(|| panic!("R{number:02} missing:\n{text}"));
+        assert!(
+            previous.is_none_or(|last| last < offset),
+            "wrong reason order:\n{text}"
+        );
+        assert_eq!(
+            text.matches(reason).count(),
+            1,
+            "duplicate reason R{number:02}"
+        );
         previous = Some(offset);
     }
     for (index, reason) in language.reasons().iter().enumerate() {
@@ -682,7 +790,13 @@ fn reasons(screen: &Screen, language: Language, expected: &[usize], defaults: bo
     screen.lacks("復旧用の既定値で開く");
 }
 
-fn isolated_reason(language: Language, candidate: ProjectOpenResult, expected: usize, defaults: bool, denied: bool) -> Fixture {
+fn isolated_reason(
+    language: Language,
+    candidate: ProjectOpenResult,
+    expected: usize,
+    defaults: bool,
+    denied: bool,
+) -> Fixture {
     assert!(project_open::open_requires_user_decision(&candidate));
     assert_eq!(project_open::open_can_continue(&candidate), !denied);
     let mut fixture = Fixture::new(true);
@@ -696,16 +810,21 @@ fn isolated_reason(language: Language, candidate: ProjectOpenResult, expected: u
 }
 
 fn count_command(output: &egui::FullOutput, command: egui::ViewportCommand) -> usize {
-    output.viewport_output.get(&egui::ViewportId::ROOT).map_or(0, |root| {
-        root.commands.iter().filter(|value| **value == command).count()
-    })
+    output
+        .viewport_output
+        .get(&egui::ViewportId::ROOT)
+        .map_or(0, |root| {
+            root.commands
+                .iter()
+                .filter(|value| **value == command)
+                .count()
+        })
 }
 
 const EN: &[Language] = &[Language::En];
 const BOTH: &[Language] = &[Language::En, Language::Ja];
 
-
-/// OPEN-UI-UT-01: the target is the candidate, not the current Project.
+// OPEN-UI-UT-01: the target is the candidate, not the current Project.
 ui_test!(open_ui_ut_01_candidate, EN, |language| {
     for (current, same_name) in [(true, false), (true, true), (false, false)] {
         let mut f = Fixture::new(current);
@@ -729,7 +848,7 @@ ui_test!(open_ui_ut_01_candidate, EN, |language| {
     }
 });
 
-/// OPEN-UI-UT-02: committed generation data must not replace the outer Root.
+// OPEN-UI-UT-02: committed generation data must not replace the outer Root.
 ui_test!(open_ui_ut_02_absolute_root, EN, |language| {
     for generation in [false, true] {
         let mut f = Fixture::new(true);
@@ -738,9 +857,18 @@ ui_test!(open_ui_ut_02_absolute_root, EN, |language| {
             let stage = begin_generation(&f.b, "snapshot").unwrap();
             fs::create_dir_all(stage.join("application")).unwrap();
             fs::write(stage.join("application/data"), "generation").unwrap();
-            fs::write(stage.join("project.toml"), metadata("Project-B").to_toml().unwrap()).unwrap();
-            fs::write(stage.join("framework_settings.toml"), settings("Project-B").to_toml().unwrap()).unwrap();
-            validate_and_commit_generation(&f.b, "snapshot", APP_ID, PROJECT_ID, |_| Ok(())).unwrap();
+            fs::write(
+                stage.join("project.toml"),
+                metadata("Project-B").to_toml().unwrap(),
+            )
+            .unwrap();
+            fs::write(
+                stage.join("framework_settings.toml"),
+                settings("Project-B").to_toml().unwrap(),
+            )
+            .unwrap();
+            validate_and_commit_generation(&f.b, "snapshot", APP_ID, PROJECT_ID, |_| Ok(()))
+                .unwrap();
             let mut j = journal(StoredOperationKind::Delete);
             j.execution_route = StoredExecutionRoute::Framework;
             j.application = None;
@@ -751,7 +879,12 @@ ui_test!(open_ui_ut_02_absolute_root, EN, |language| {
             None
         };
         f.inspect(f.b.clone());
-        let pending = f.host.project_ui.pending_open.clone().expect("real pending candidate");
+        let pending = f
+            .host
+            .project_ui
+            .pending_open
+            .clone()
+            .expect("real pending candidate");
         let files = f.files();
         let s = f.render();
         s.has(language.target());
@@ -790,18 +923,27 @@ fn unavailable_root(language: Language) {
     // Exact path-error translation is not specified; require the selected language.
     let text = s.text().to_lowercase();
     match language {
-        Language::En => assert!(text.contains("unavailable") || text.contains("could not") || text.contains("cannot determine") || text.contains("unable to")),
-        Language::Ja => assert!(text.contains("取得") && (text.contains("できま") || text.contains("不能"))),
+        Language::En => assert!(
+            text.contains("unavailable")
+                || text.contains("could not")
+                || text.contains("cannot determine")
+                || text.contains("unable to")
+        ),
+        Language::Ja => {
+            assert!(text.contains("取得") && (text.contains("できま") || text.contains("不能")))
+        }
     }
     assert_eq!(f.host.project_ui.pending_open, Some((root, r, false)));
     f.no_activation();
 }
 
-/// OPEN-UI-UT-03: resolve only for display; no existence check or reinspection.
+// OPEN-UI-UT-03: resolve only for display; no existence check or reinspection.
 ui_test!(open_ui_ut_03_relative_root, BOTH, |language| {
     for root in [
         PathBuf::from("relative 日本語"),
-        std::env::current_dir().unwrap().join("nonexistent absolute 日本語"),
+        std::env::current_dir()
+            .unwrap()
+            .join("nonexistent absolute 日本語"),
     ] {
         let mut f = Fixture::new(true);
         let context = ProjectContext::new(root.clone());
@@ -810,7 +952,12 @@ ui_test!(open_ui_ut_03_relative_root, BOTH, |language| {
         f.synthetic(context.clone(), r.clone());
         let before = f.snapshot();
         let s = f.render();
-        s.has(&std::env::current_dir().unwrap().join(&root).to_string_lossy());
+        s.has(
+            &std::env::current_dir()
+                .unwrap()
+                .join(&root)
+                .to_string_lossy(),
+        );
         s.has(language.proceed());
         assert_eq!(f.host.project_ui.pending_open, Some((context, r, false)));
         assert_eq!(f.snapshot(), before);
@@ -821,7 +968,7 @@ ui_test!(open_ui_ut_03_relative_root, BOTH, |language| {
     unavailable_root(language);
 });
 
-/// OPEN-UI-UT-04: missing Framework settings, no technical detail.
+// OPEN-UI-UT-04: missing Framework settings, no technical detail.
 ui_test!(open_ui_ut_04_missing, EN, |language| {
     let mut r = result();
     r.framework_settings = F::MissingUseDefaults;
@@ -829,11 +976,13 @@ ui_test!(open_ui_ut_04_missing, EN, |language| {
     f.render().lacks(language.details());
 });
 
-/// OPEN-UI-UT-05: technical error stays folded until requested.
+// OPEN-UI-UT-05: technical error stays folded until requested.
 ui_test!(open_ui_ut_05_invalid_settings, EN, |language| {
     let mut r = result();
     let reason = "framework-parser-reason 日本語";
-    r.framework_settings = F::InvalidUseDefaults { reason: reason.into() };
+    r.framework_settings = F::InvalidUseDefaults {
+        reason: reason.into(),
+    };
     let mut f = isolated_reason(language, r, 2, true, false);
     f.render().lacks(reason);
     f.click(language.details(), 0);
@@ -843,7 +992,7 @@ ui_test!(open_ui_ut_05_invalid_settings, EN, |language| {
     f.no_activation();
 });
 
-/// OPEN-UI-UT-06: both Save IDs belong to their own labels.
+// OPEN-UI-UT-06: both Save IDs belong to their own labels.
 ui_test!(open_ui_ut_06_save_ids, EN, |language| {
     let mut r = result();
     r.framework_settings = mismatch();
@@ -865,7 +1014,7 @@ fn assert_save_ids(s: &Screen) {
     assert!(first < p && p < second && second < f, "{text}");
 }
 
-/// OPEN-UI-UT-07: conversion is an inspection result, not a save/open result.
+// OPEN-UI-UT-07: conversion is an inspection result, not a save/open result.
 ui_test!(open_ui_ut_07_converted, EN, |language| {
     let mut r = result();
     r.application_compatibility = converted(Some("converted-detail".into()), false);
@@ -877,7 +1026,7 @@ ui_test!(open_ui_ut_07_converted, EN, |language| {
     s.lacks("Project saved");
 });
 
-/// OPEN-UI-UT-08: incompatibility remains a refusal regardless of reason.
+// OPEN-UI-UT-08: incompatibility remains a refusal regardless of reason.
 ui_test!(open_ui_ut_08_incompatible, EN, |language| {
     let mut r = result();
     r.application_compatibility = incompatible(Some("incompatible-detail".into()), false);
@@ -885,22 +1034,27 @@ ui_test!(open_ui_ut_08_incompatible, EN, |language| {
     f.render().has("incompatible-detail");
 });
 
-/// OPEN-UI-UT-09: only the existing can_open flag controls consistency refusal.
+// OPEN-UI-UT-09: only the existing can_open flag controls consistency refusal.
 ui_test!(open_ui_ut_09_inconsistent, EN, |language| {
     for can_open in [false, true] {
         let mut r = result();
-        r.application_consistency = inconsistent(Some("inconsistent-detail".into()), can_open, false, false);
+        r.application_consistency =
+            inconsistent(Some("inconsistent-detail".into()), can_open, false, false);
         let mut f = isolated_reason(language, r, 6, false, !can_open);
         f.render().has("inconsistent-detail");
     }
 });
 
 const KINDS: [StoredOperationKind; 6] = [
-    StoredOperationKind::Import, StoredOperationKind::Export, StoredOperationKind::Rename,
-    StoredOperationKind::Move, StoredOperationKind::Delete, StoredOperationKind::Replace,
+    StoredOperationKind::Import,
+    StoredOperationKind::Export,
+    StoredOperationKind::Rename,
+    StoredOperationKind::Move,
+    StoredOperationKind::Delete,
+    StoredOperationKind::Replace,
 ];
 
-/// OPEN-UI-UT-10: every operation kind and ID; never expose private payload.
+// OPEN-UI-UT-10: every operation kind and ID; never expose private payload.
 ui_test!(open_ui_ut_10_pending_journal, BOTH, |language| {
     for kind in KINDS {
         let mut r = result();
@@ -920,10 +1074,12 @@ ui_test!(open_ui_ut_10_pending_journal, BOTH, |language| {
     }
 });
 
-/// OPEN-UI-UT-11: invalid journal is distinct from a pending operation.
+// OPEN-UI-UT-11: invalid journal is distinct from a pending operation.
 ui_test!(open_ui_ut_11_invalid_journal, EN, |language| {
     let mut r = result();
-    r.pending_resource_operation = J::Invalid { reason: "journal-parser-error".into() };
+    r.pending_resource_operation = J::Invalid {
+        reason: "journal-parser-error".into(),
+    };
     let mut f = isolated_reason(language, r, 8, false, false);
     f.render().lacks("journal-parser-error");
     f.click(language.details(), 0);
@@ -933,9 +1089,13 @@ ui_test!(open_ui_ut_11_invalid_journal, EN, |language| {
     s.lacks("Operation type");
 });
 
-/// OPEN-UI-UT-12: independent reason, handled, can_open and can_recover axes.
+// OPEN-UI-UT-12: independent reason, handled, can_open and can_recover axes.
 ui_test!(open_ui_ut_12_application_flags, EN, |language| {
-    for reason in [None, Some(String::new()), Some("raw application reason 日本語".to_owned())] {
+    for reason in [
+        None,
+        Some(String::new()),
+        Some("raw application reason 日本語".to_owned()),
+    ] {
         for handled in [false, true] {
             for number in [4, 5] {
                 let mut r = result();
@@ -946,16 +1106,23 @@ ui_test!(open_ui_ut_12_application_flags, EN, |language| {
                 };
                 let mut f = isolated_reason(language, r, number, false, number == 5);
                 let s = f.render();
-                assert_eq!(s.contains("raw application reason 日本語"), reason.as_ref().is_some_and(|v| !v.is_empty()));
+                assert_eq!(
+                    s.contains("raw application reason 日本語"),
+                    reason.as_ref().is_some_and(|v| !v.is_empty())
+                );
                 s.lacks(language.details());
             }
             for can_open in [false, true] {
                 for can_recover in [false, true] {
                     let mut r = result();
-                    r.application_consistency = inconsistent(reason.clone(), can_open, can_recover, handled);
+                    r.application_consistency =
+                        inconsistent(reason.clone(), can_open, can_recover, handled);
                     let mut f = isolated_reason(language, r, 6, false, !can_open);
                     let s = f.render();
-                    assert_eq!(s.contains("raw application reason 日本語"), reason.as_ref().is_some_and(|v| !v.is_empty()));
+                    assert_eq!(
+                        s.contains("raw application reason 日本語"),
+                        reason.as_ref().is_some_and(|v| !v.is_empty())
+                    );
                     s.lacks(language.details());
                 }
             }
@@ -963,7 +1130,7 @@ ui_test!(open_ui_ut_12_application_flags, EN, |language| {
     }
 });
 
-/// OPEN-UI-UT-13: independent 4 x 3 x 3 x 3 decision matrix.
+// OPEN-UI-UT-13: independent 4 x 3 x 3 x 3 decision matrix.
 ui_test!(open_ui_ut_13_matrix, EN, |language| {
     let mut counts = [0, 0, 0];
     let mut failures = Vec::new();
@@ -972,16 +1139,31 @@ ui_test!(open_ui_ut_13_matrix, EN, |language| {
             for s in 0..3 {
                 for j in 0..3 {
                     let id = format!("OPEN-UI-UT-13-F{f_index}-C{c}-S{s}-J{j}");
-                    let expected: Vec<_> = [[0, 1, 2, 3][f_index], [0, 4, 5][c], [0, 6, 6][s], [0, 7, 8][j]]
-                        .into_iter().filter(|v| *v != 0).collect();
+                    let expected: Vec<_> = [
+                        [0, 1, 2, 3][f_index],
+                        [0, 4, 5][c],
+                        [0, 6, 6][s],
+                        [0, 7, 8][j],
+                    ]
+                    .into_iter()
+                    .filter(|v| *v != 0)
+                    .collect();
                     let denied = c == 2 || s == 2;
-                    counts[if expected.is_empty() { 0 } else if denied { 2 } else { 1 }] += 1;
+                    counts[if expected.is_empty() {
+                        0
+                    } else if denied {
+                        2
+                    } else {
+                        1
+                    }] += 1;
                     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         let mut r = result();
                         r.framework_settings = match f_index {
                             0 => F::Loaded(settings("Project-B")),
                             1 => F::MissingUseDefaults,
-                            2 => F::InvalidUseDefaults { reason: "matrix-framework".into() },
+                            2 => F::InvalidUseDefaults {
+                                reason: "matrix-framework".into(),
+                            },
                             _ => mismatch(),
                         };
                         r.application_compatibility = match c {
@@ -996,9 +1178,14 @@ ui_test!(open_ui_ut_13_matrix, EN, |language| {
                         r.pending_resource_operation = match j {
                             0 => J::None,
                             1 => J::Pending(journal(StoredOperationKind::Delete)),
-                            _ => J::Invalid { reason: "matrix-journal".into() },
+                            _ => J::Invalid {
+                                reason: "matrix-journal".into(),
+                            },
                         };
-                        assert_eq!(project_open::open_requires_user_decision(&r), !expected.is_empty());
+                        assert_eq!(
+                            project_open::open_requires_user_decision(&r),
+                            !expected.is_empty()
+                        );
                         assert_eq!(project_open::open_can_continue(&r), !denied);
                         let mut f = Fixture::new(true);
                         if expected.is_empty() {
@@ -1020,7 +1207,7 @@ ui_test!(open_ui_ut_13_matrix, EN, |language| {
     assert!(failures.is_empty(), "failed cases: {failures:?}");
 });
 
-/// OPEN-UI-UT-14: separate fold state, empty detail and no-detail variants.
+// OPEN-UI-UT-14: separate fold state, empty detail and no-detail variants.
 ui_test!(open_ui_ut_14_independent_details, EN, |language| {
     for ids in [true, false] {
         let mut f = Fixture::new(true);
@@ -1030,8 +1217,12 @@ ui_test!(open_ui_ut_14_independent_details, EN, |language| {
             r.pending_resource_operation = J::Pending(journal(StoredOperationKind::Delete));
             (PROJECT_ID, OPERATION_ID)
         } else {
-            r.framework_settings = F::InvalidUseDefaults { reason: "framework-detail".into() };
-            r.pending_resource_operation = J::Invalid { reason: "journal-detail".into() };
+            r.framework_settings = F::InvalidUseDefaults {
+                reason: "framework-detail".into(),
+            };
+            r.pending_resource_operation = J::Invalid {
+                reason: "journal-detail".into(),
+            };
             ("framework-detail", "journal-detail")
         };
         r.application_compatibility = incompatible(None, false);
@@ -1064,10 +1255,14 @@ ui_test!(open_ui_ut_14_independent_details, EN, |language| {
         let mut f = Fixture::new(true);
         let mut r = result();
         if invalid_framework {
-            r.framework_settings = F::InvalidUseDefaults { reason: String::new() };
+            r.framework_settings = F::InvalidUseDefaults {
+                reason: String::new(),
+            };
         }
         if invalid_journal {
-            r.pending_resource_operation = J::Invalid { reason: String::new() };
+            r.pending_resource_operation = J::Invalid {
+                reason: String::new(),
+            };
         }
         f.synthetic(f.b.clone(), r);
         f.render().lacks(language.details());
@@ -1081,7 +1276,7 @@ fn mismatch_on_disk(context: &ProjectContext, id: &str) {
     fs::write(context.framework_settings_path(), value.to_toml().unwrap()).unwrap();
 }
 
-/// OPEN-UI-UT-15: frame retention and reset after same/different candidate.
+// OPEN-UI-UT-15: frame retention and reset after same/different candidate.
 ui_test!(open_ui_ut_15_detail_reset, EN, |language| {
     let mut f = Fixture::new(true);
     mismatch_on_disk(&f.b, SETTINGS_ID);
@@ -1090,7 +1285,11 @@ ui_test!(open_ui_ut_15_detail_reset, EN, |language| {
     let files = f.files();
     let other = f.a.clone();
     let target = f.b.clone();
-    for (candidate, id) in [(target.clone(), SETTINGS_ID), (target, SETTINGS_ID), (other, "other-framework-id")] {
+    for (candidate, id) in [
+        (target.clone(), SETTINGS_ID),
+        (target, SETTINGS_ID),
+        (other, "other-framework-id"),
+    ] {
         f.inspect(candidate);
         let pending = f.host.project_ui.pending_open.clone();
         f.render().lacks(id);
@@ -1113,20 +1312,37 @@ ui_test!(open_ui_ut_15_detail_reset, EN, |language| {
     fresh.render().lacks(SETTINGS_ID);
 });
 
-/// OPEN-UI-UT-16: both locales, labels, reason text and original data.
+// OPEN-UI-UT-16: both locales, labels, reason text and original data.
 ui_test!(open_ui_ut_16_localization, BOTH, |language| {
     for n in 1..=8 {
         let mut r = result();
         r.project_file.project.name = "候補 Project-X".into();
         match n {
             1 => r.framework_settings = F::MissingUseDefaults,
-            2 => r.framework_settings = F::InvalidUseDefaults { reason: "raw-framework-日本語".into() },
+            2 => {
+                r.framework_settings = F::InvalidUseDefaults {
+                    reason: "raw-framework-日本語".into(),
+                }
+            }
             3 => r.framework_settings = mismatch(),
-            4 => r.application_compatibility = converted(Some("raw-application-日本語".into()), false),
-            5 => r.application_compatibility = incompatible(Some("raw-application-日本語".into()), false),
-            6 => r.application_consistency = inconsistent(Some("raw-application-日本語".into()), true, false, false),
+            4 => {
+                r.application_compatibility =
+                    converted(Some("raw-application-日本語".into()), false)
+            }
+            5 => {
+                r.application_compatibility =
+                    incompatible(Some("raw-application-日本語".into()), false)
+            }
+            6 => {
+                r.application_consistency =
+                    inconsistent(Some("raw-application-日本語".into()), true, false, false)
+            }
             7 => r.pending_resource_operation = J::Pending(journal(StoredOperationKind::Move)),
-            _ => r.pending_resource_operation = J::Invalid { reason: "raw-journal-日本語".into() },
+            _ => {
+                r.pending_resource_operation = J::Invalid {
+                    reason: "raw-journal-日本語".into(),
+                }
+            }
         }
         let mut f = isolated_reason(language, r, n, n <= 3, n == 5);
         let s = f.render();
@@ -1142,7 +1358,11 @@ ui_test!(open_ui_ut_16_localization, BOTH, |language| {
             match n {
                 2 | 8 => {
                     s.has(language.choose("Details", "詳細理由"));
-                    s.has(if n == 2 { "raw-framework-日本語" } else { "raw-journal-日本語" });
+                    s.has(if n == 2 {
+                        "raw-framework-日本語"
+                    } else {
+                        "raw-journal-日本語"
+                    });
                 }
                 3 => assert_save_ids(&s),
                 7 => {
@@ -1154,7 +1374,8 @@ ui_test!(open_ui_ut_16_localization, BOTH, |language| {
             }
         }
         if n == 3 && language == Language::Ja {
-            f.render().has("ProjectとFramework設定の保存識別情報が異なります。");
+            f.render()
+                .has("ProjectとFramework設定の保存識別情報が異なります。");
         }
     }
     let mut r = result();
@@ -1173,18 +1394,27 @@ fn assert_opened(f: &Fixture, target: &ProjectContext, name: &str, payload: &str
     );
     assert_eq!(f.adapter.borrow().active, payload);
     assert_eq!(
-        f.host.project_controller.as_ref().unwrap().session.as_ref().unwrap().context(),
+        f.host
+            .project_controller
+            .as_ref()
+            .unwrap()
+            .session
+            .as_ref()
+            .unwrap()
+            .context(),
         Some(target),
     );
     assert_eq!(
         *f.events.borrow(),
         [Event::Project(ProjectEvent::new(
-            ProjectEventKind::Opened, Some(target.root().to_path_buf()), Some(name.into()),
+            ProjectEventKind::Opened,
+            Some(target.root().to_path_buf()),
+            Some(name.into()),
         ))],
     );
 }
 
-/// OPEN-UI-UT-17: errors and normal opens never show the decision window.
+// OPEN-UI-UT-17: errors and normal opens never show the decision window.
 ui_test!(open_ui_ut_17_normal_and_error, EN, |language| {
     {
         let mut f = Fixture::new(true);
@@ -1213,7 +1443,7 @@ ui_test!(open_ui_ut_17_normal_and_error, EN, |language| {
     }
 });
 
-/// OPEN-UI-UT-18: use the real disabled button, never direct accept for UI test.
+// OPEN-UI-UT-18: use the real disabled button, never direct accept for UI test.
 ui_test!(open_ui_ut_18_blocked_button, EN, |language| {
     for (incompat, inconsistency) in [(true, false), (false, true), (true, true)] {
         let mut f = Fixture::new(true);
@@ -1221,12 +1451,18 @@ ui_test!(open_ui_ut_18_blocked_button, EN, |language| {
             f.adapter.borrow_mut().compatibility = incompatible(Some("blocked-C".into()), false);
         }
         if inconsistency {
-            f.adapter.borrow_mut().consistency = inconsistent(Some("blocked-S".into()), false, true, false);
+            f.adapter.borrow_mut().consistency =
+                inconsistent(Some("blocked-S".into()), false, true, false);
         }
         let before = f.snapshot();
         let files = f.files();
         f.inspect(f.b.clone());
-        let pending = f.host.project_ui.pending_open.clone().expect("blocked candidate");
+        let pending = f
+            .host
+            .project_ui
+            .pending_open
+            .clone()
+            .expect("blocked candidate");
         assert!(!project_open::open_can_continue(&pending.1));
         let calls = f.adapter.borrow().calls.clone();
         f.continue_open(language);
@@ -1242,7 +1478,7 @@ ui_test!(open_ui_ut_18_blocked_button, EN, |language| {
     }
 });
 
-/// OPEN-UI-UT-19: real acceptance, activation failure, stale metadata rejection.
+// OPEN-UI-UT-19: real acceptance, activation failure, stale metadata rejection.
 ui_test!(open_ui_ut_19_continue, EN, |language| {
     for expand in [false, true] {
         for outcome in 0..3 {
@@ -1251,7 +1487,12 @@ ui_test!(open_ui_ut_19_continue, EN, |language| {
             f.adapter.borrow_mut().fail_open = outcome == 1;
             let before = f.snapshot();
             f.inspect(f.b.clone());
-            let pending = f.host.project_ui.pending_open.clone().expect("real inspected candidate");
+            let pending = f
+                .host
+                .project_ui
+                .pending_open
+                .clone()
+                .expect("real inspected candidate");
             assert_eq!(pending.0, f.b);
             assert!(!pending.2);
             assert_eq!(f.snapshot(), before);
@@ -1265,7 +1506,11 @@ ui_test!(open_ui_ut_19_continue, EN, |language| {
             assert_eq!(f.snapshot(), before);
             assert_eq!(f.files(), before_detail);
             if outcome == 2 {
-                fs::write(f.b.project_file_path(), metadata("changed-after-inspection").to_toml().unwrap()).unwrap();
+                fs::write(
+                    f.b.project_file_path(),
+                    metadata("changed-after-inspection").to_toml().unwrap(),
+                )
+                .unwrap();
             }
             let files = f.files();
             f.continue_open(language);
@@ -1277,7 +1522,10 @@ ui_test!(open_ui_ut_19_continue, EN, |language| {
                 assert_eq!(controller.framework_settings, FrameworkSettings::default());
                 assert!(controller.session.as_ref().unwrap().dirty.framework);
             } else {
-                assert_eq!(f.adapter.borrow().opened.len(), if outcome == 1 { 1 } else { 0 });
+                assert_eq!(
+                    f.adapter.borrow().opened.len(),
+                    if outcome == 1 { 1 } else { 0 }
+                );
                 assert_eq!(f.snapshot(), before);
                 assert!(f.events.borrow().is_empty());
                 assert!(f.host.project_ui.message.is_some());
@@ -1291,35 +1539,51 @@ ui_test!(open_ui_ut_19_continue, EN, |language| {
     }
 });
 
-/// OPEN-UI-UT-20: cancel discards one-shot controller authorization, too.
+// OPEN-UI-UT-20: cancel discards one-shot controller authorization, too.
 ui_test!(open_ui_ut_20_cancel, EN, |language| {
     for same_root in [false, true] {
         for blocked in [false, true] {
             let mut f = Fixture::new(true);
             let target = if same_root { f.a.clone() } else { f.b.clone() };
             mismatch_on_disk(&target, SETTINGS_ID);
-            f.dirty(ProjectDirtyState { metadata: true, framework: true, application: true });
+            f.dirty(ProjectDirtyState {
+                metadata: true,
+                framework: true,
+                application: true,
+            });
             if blocked {
                 f.adapter.borrow_mut().compatibility = incompatible(None, false);
             }
             let before = f.snapshot();
             let files = f.files();
-            f.host.open_project_at_confirmed(target.root().to_path_buf(), true);
-            let (context, r, confirmed) = f.host.project_ui.pending_open.clone().expect("inspected candidate");
+            f.host
+                .open_project_at_confirmed(target.root().to_path_buf(), true);
+            let (context, r, confirmed) = f
+                .host
+                .project_ui
+                .pending_open
+                .clone()
+                .expect("inspected candidate");
             assert!(confirmed);
             f.click(language.details(), 0);
             assert_save_ids(&f.render());
             f.click(language.cancel(), 0);
             assert!(f.host.project_ui.pending_open.is_none());
             let rejected = f.host.project_controller.as_mut().unwrap().accept_open(
-                context, r, f.host.project_adapter.as_deref_mut().unwrap(), confirmed,
+                context,
+                r,
+                f.host.project_adapter.as_deref_mut().unwrap(),
+                confirmed,
             );
-            assert!(matches!(rejected, ProjectCommandResult::Failed(ref msg) if msg.contains("requires controller inspection")));
+            assert!(
+                matches!(rejected, ProjectCommandResult::Failed(ref msg) if msg.contains("requires controller inspection"))
+            );
             assert_eq!(f.snapshot(), before);
             assert_eq!(f.files(), files);
             f.no_activation();
             let previous_calls = f.adapter.borrow().calls.len();
-            f.host.open_project_at_confirmed(target.root().to_path_buf(), true);
+            f.host
+                .open_project_at_confirmed(target.root().to_path_buf(), true);
             assert!(f.host.project_ui.pending_open.is_some());
             assert!(f.adapter.borrow().calls.len() > previous_calls);
             f.render().lacks(SETTINGS_ID);
@@ -1334,40 +1598,57 @@ fn exit_request(f: &mut Fixture, route: usize) -> egui::FullOutput {
         0 => f.frame(true, false, vec![]),
         1 => f.frame(false, true, vec![]),
         _ => {
-            let output = f.frame(false, false, vec![egui::Event::Key {
-                key: egui::Key::F4,
-                physical_key: Some(egui::Key::F4),
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::ALT,
-            }]);
-            let _ = f.frame(false, false, vec![egui::Event::Key {
-                key: egui::Key::F4,
-                physical_key: Some(egui::Key::F4),
-                pressed: false,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }]);
+            let output = f.frame(
+                false,
+                false,
+                vec![egui::Event::Key {
+                    key: egui::Key::F4,
+                    physical_key: Some(egui::Key::F4),
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::ALT,
+                }],
+            );
+            let _ = f.frame(
+                false,
+                false,
+                vec![egui::Event::Key {
+                    key: egui::Key::F4,
+                    physical_key: Some(egui::Key::F4),
+                    pressed: false,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+            );
             output
         }
     }
 }
 
-/// OPEN-UI-UT-21: pending Open excludes duplicate exits; cancellation releases it.
+// OPEN-UI-UT-21: pending Open excludes duplicate exits; cancellation releases it.
 ui_test!(open_ui_ut_21_exit_wait, EN, |language| {
     for route in 0..3 {
         for blocked in [false, true] {
             for expanded in [false, true] {
                 let mut f = Fixture::new(true);
-                f.dirty(ProjectDirtyState { application: true, ..Default::default() });
+                f.dirty(ProjectDirtyState {
+                    application: true,
+                    ..Default::default()
+                });
                 mismatch_on_disk(&f.b, SETTINGS_ID);
                 if blocked {
                     f.adapter.borrow_mut().compatibility = incompatible(None, false);
                 }
                 let before = f.snapshot();
                 let files = f.files();
-                f.host.open_project_at_confirmed(f.b.root().to_path_buf(), true);
-                let pending = f.host.project_ui.pending_open.clone().expect("real candidate");
+                f.host
+                    .open_project_at_confirmed(f.b.root().to_path_buf(), true);
+                let pending = f
+                    .host
+                    .project_ui
+                    .pending_open
+                    .clone()
+                    .expect("real candidate");
                 if expanded {
                     f.click(language.details(), 0);
                 }
@@ -1376,7 +1657,10 @@ ui_test!(open_ui_ut_21_exit_wait, EN, |language| {
                     let output = exit_request(&mut f, route);
                     assert_eq!(count_command(&output, egui::ViewportCommand::Close), 0);
                     if route == 0 {
-                        assert_eq!(count_command(&output, egui::ViewportCommand::CancelClose), 1);
+                        assert_eq!(
+                            count_command(&output, egui::ViewportCommand::CancelClose),
+                            1
+                        );
                     }
                     assert!(f.host.project_ui.pending_dirty.is_none());
                     assert!(!f.host.project_ui.exit_authorized);
@@ -1394,8 +1678,20 @@ ui_test!(open_ui_ut_21_exit_wait, EN, |language| {
                 assert!(f.host.project_ui.pending_open.is_none());
                 let output = exit_request(&mut f, route);
                 assert_eq!(count_command(&output, egui::ViewportCommand::Close), 0);
-                assert!(matches!(f.host.project_ui.pending_dirty, Some(PendingDirtyAction::Exit)));
-                assert_eq!(f.events.borrow().iter().filter(|event| **event == Event::Application(ApplicationEvent::CloseRequested)).count(), 1);
+                assert!(matches!(
+                    f.host.project_ui.pending_dirty,
+                    Some(PendingDirtyAction::Exit)
+                ));
+                assert_eq!(
+                    f.events
+                        .borrow()
+                        .iter()
+                        .filter(
+                            |event| **event == Event::Application(ApplicationEvent::CloseRequested)
+                        )
+                        .count(),
+                    1
+                );
                 assert_eq!(f.snapshot(), before);
                 assert_eq!(f.files(), files);
             }
@@ -1403,7 +1699,7 @@ ui_test!(open_ui_ut_21_exit_wait, EN, |language| {
     }
 });
 
-/// OPEN-UI-UT-22: dirty-owner and decision outcome cross-product.
+// OPEN-UI-UT-22: dirty-owner and decision outcome cross-product.
 ui_test!(open_ui_ut_22_dirty_order, EN, |language| {
     for owner in 0..5 {
         for outcome in 0..4 {
@@ -1417,7 +1713,8 @@ ui_test!(open_ui_ut_22_dirty_order, EN, |language| {
             if owner == 4 {
                 f.host.unsaved_notification.mark_unsaved();
             }
-            f.adapter.borrow_mut().compatibility = converted(Some("dirty-open-conversion".into()), false);
+            f.adapter.borrow_mut().compatibility =
+                converted(Some("dirty-open-conversion".into()), false);
             f.adapter.borrow_mut().fail_open = outcome == 3;
             let mut before = f.snapshot();
             if owner == 4 {
@@ -1425,7 +1722,9 @@ ui_test!(open_ui_ut_22_dirty_order, EN, |language| {
             }
             let files = f.files();
             f.inspect(f.b.clone());
-            assert!(matches!(&f.host.project_ui.pending_dirty, Some(PendingDirtyAction::Open(root)) if root == f.b.root()));
+            assert!(
+                matches!(&f.host.project_ui.pending_dirty, Some(PendingDirtyAction::Open(root)) if root == f.b.root())
+            );
             assert!(f.host.project_ui.pending_open.is_none());
             assert!(f.adapter.borrow().calls.is_empty());
             assert_eq!(f.snapshot(), before);
@@ -1439,7 +1738,12 @@ ui_test!(open_ui_ut_22_dirty_order, EN, |language| {
             } else {
                 f.click(&localization::text("project.unsaved.close"), 0);
                 assert!(f.host.project_ui.pending_dirty.is_none());
-                let pending = f.host.project_ui.pending_open.as_ref().expect("decision after dirty approval");
+                let pending = f
+                    .host
+                    .project_ui
+                    .pending_open
+                    .as_ref()
+                    .expect("decision after dirty approval");
                 assert!(pending.2);
                 assert_eq!(pending.0, f.b);
                 assert_eq!(f.snapshot(), before);
@@ -1462,7 +1766,10 @@ ui_test!(open_ui_ut_22_dirty_order, EN, |language| {
             } else {
                 assert_eq!(f.snapshot(), before);
                 assert!(f.events.borrow().is_empty());
-                assert_eq!(f.adapter.borrow().opened.len(), if outcome == 3 { 1 } else { 0 });
+                assert_eq!(
+                    f.adapter.borrow().opened.len(),
+                    if outcome == 3 { 1 } else { 0 }
+                );
                 if outcome == 3 {
                     assert!(f.host.project_ui.message.is_some());
                 }

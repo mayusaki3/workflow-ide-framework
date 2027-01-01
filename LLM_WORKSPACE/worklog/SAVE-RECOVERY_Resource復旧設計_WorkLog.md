@@ -572,6 +572,14 @@
 - テスト専用の子processごとにlocaleと設定領域を隔離する。相対Rootの基準ディレクトリ取得不能はUnixで再現を試みる。Windows同条件は未実施であり、必要に応じて試験可能な内部境界を検討する。実機の証拠・比較基準は既定のBackups配下とし一時テスト領域と区別する。
 - テスト仕様 §7.1を追記。現時点でローカルRust toolchainが利用できないためコンパイル・fmt・clippy・RED確認・coverage未実施。新規テストの実行合否はすべて未確認、Windows実機8番号未実施。次工程はテストコードの実行可能性確認と修正前REDの識別（既存回帰PASSは許容）であり、製品表示の実装はまだ行わない。100%カバレッジ未達、Root異常通知、アクセス不能、SAVE-RECOVERY残存検証を維持。develop未マージ。
 
+## Open判断画面の修正前テスト（RED、2027-01-01）
+
+- 利用者承認によりPR #8 HEAD `6fb2d0260b54ac574c78bc5cc30c6e6094dab962` のCIを調査。[Step 1 Framework Sample #1392](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53085205431) の Windows/Linux/macOS 各job（164383883980/164383883661/164383883952）でFramework library・sample build成功、library test 106件中86 PASS・20 FAIL。既存84件と新規UT-17・18がPASS。新規UT-01〜16、19〜22の20番号は実画面の候補・Root・定型理由・詳細の未実装による期待値不一致を確認した。環境／fixture失敗をREDに算入していない。
+- UT-13は各jobの失敗IDを全108組合せの独立期待表と照合。正常1件PASS、判断画面107件（続行可能47・不可60）RED、失敗ID全107件が3 OSとcoverage jobで一致。最初の欠落理由を各失敗で確認。途中停止による後続枝条件の未到達は維持する。
+- fmt job 164383883985 は新規テストだけの整形差分66 hunk、clippy job 164383884044 は未使用doc comment 22件でFAIL。実CIが示したrustfmt差分を各hunkの元行と一致確認のうえ適用し、macro呼出直前の番号付きコメントのみ通常コメントに変更する。期待値・テスト分岐・製品挙動に手を加えない。再CI結果未確定。
+- [Open commit coverage verification #32](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53085205428) job 164383883717 でも86 PASS・20 FAIL。測定ステップが停止しcoverage report・artifactなし。100%未達は継続。後続integration testとWindows実機8番号、UT-03/16 Windowsのパス取得不能等未観測条件をPASSとして扱わない。
+- テスト仕様 §7.2に記録。次工程は再CIのfmt・clippyおよび同RED再現の確認、その後利用者承認により製品表示実装。Root消失時異常通知、アクセス不能、SAVE-RECOVERYの残存検証は別課題。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
