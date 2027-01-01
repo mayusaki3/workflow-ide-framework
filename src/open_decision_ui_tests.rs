@@ -1,0 +1,1472 @@
+//! OPEN-UI-UT-01..22: test the real FrameworkHost Open decision dialog.
+//! Tests use isolated subprocesses so changing the process-wide locale cannot
+//! affect other crate tests. Only disposable test Projects are written.
+
+use super::*;
+use crate::{
+    application_event::ApplicationEvent,
+    framework_settings::{FrameworkSettings, StoredResourceEntry, StoredResourceScope},
+    project::{ApplicationMetadata, PROJECT_FORMAT_VERSION, ProjectContext, ProjectFile, ProjectMetadata},
+    project_adapter::ApplicationProjectAdapter,
+    project_controller::{ProjectCommandResult, ProjectController},
+    project_event::{ProjectEvent, ProjectEventKind},
+    project_open::{FrameworkSettingsOpen as F, PendingResourceOperationOpen as J, ProjectOpenResult},
+    project_resource::{ProjectDataCompatibility as C, ProjectDataConsistency as S, ProjectDirtyState},
+    project_save::ApplicationSaveResult,
+    project_save_generation::{begin_generation, generation_path, validate_and_commit_generation},
+    resource_journal::{ResourceOperationJournal, StoredApplicationJournalData, StoredExecutionRoute, StoredOperationKind},
+};
+use std::{
+    cell::RefCell,
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    rc::Rc,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+const APP_ID: &str = "org.test.open-decision-ui";
+const CHILD: &str = "WFIDE_OPEN_UI_TEST_CHILD";
+const LOCALE: &str = "WFIDE_OPEN_UI_TEST_LOCALE";
+const ROOT: &str = "WFIDE_OPEN_UI_TEST_ROOT";
+const PROJECT_ID: &str = "project-save-id-81e4";
+const SETTINGS_ID: &str = "framework-save-id-9bd2";
+const OPERATION_ID: &str = "operation-417c";
+const PAYLOAD_SECRET: &str = "journal-private-payload-43aa";
+
+/// A unique disposable directory, removed on drop even after failed assertions.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn under(base: &Path) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let path = base.join(format!(
+            "wfide-open-ui-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
+        ));
+        fs::create_dir(&path).expect("isolated test directory");
+        Self(path)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Independent expected display values from the approved design, not the
+/// production localization lookup or reason selection logic.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Language {
+    En,
+    Ja,
+}
+
+impl Language {
+    fn locale(self) -> &'static str {
+        match self {
+            Self::En => "en-US",
+            Self::Ja => "ja-JP",
+        }
+    }
+
+    fn choose(self, en: &'static str, ja: &'static str) -> &'static str {
+        match self {
+            Self::En => en,
+            Self::Ja => ja,
+        }
+    }
+
+    fn reasons(self) -> [&'static str; 8] {
+        match self {
+            Self::En => [
+                "Framework settings file is missing.",
+                "Framework settings file is invalid.",
+                "Framework settings Save ID does not match the Project Save ID.",
+                "Application data conversion was reported.",
+                "Application data is incompatible.",
+                "Application data is inconsistent.",
+                "A resource operation is pending.",
+                "The resource operation journal is invalid.",
+            ],
+            Self::Ja => [
+                "Framework設定ファイルが見つかりません。",
+                "Framework設定ファイルの内容に異常があります。",
+                "Framework設定のSave IDが一致しません。",
+                "Application dataの変換が報告されました。",
+                "Application dataに互換性がありません。",
+                "Application dataに不整合があります。",
+                "未完了のResource操作があります。",
+                "Resource操作記録に異常があります。",
+            ],
+        }
+    }
+
+    fn defaults(self) -> &'static str {
+        self.choose(
+            "If you continue, recovery defaults will be used for Framework settings.",
+            "続行する場合はFramework設定に復旧用の既定値を使用します。",
+        )
+    }
+
+    fn denied(self) -> &'static str {
+        self.choose("This project cannot be opened.", "このProjectを開くことはできません。")
+    }
+
+    fn title(self) -> &'static str {
+        self.choose("Project requires attention", "プロジェクトの確認が必要です")
+    }
+
+    fn target(self) -> &'static str {
+        self.choose("Project to open", "開く対象")
+    }
+
+    fn proceed(self) -> &'static str {
+        self.choose("Continue opening", "続行して開く")
+    }
+
+    fn cancel(self) -> &'static str {
+        self.choose("Cancel", "キャンセル")
+    }
+
+    fn details(self) -> &'static str {
+        self.choose("Details", "詳細情報")
+    }
+
+    fn kind(self, kind: StoredOperationKind) -> &'static str {
+        use StoredOperationKind::*;
+        match kind {
+            Import => self.choose("Import", "インポート"),
+            Export => self.choose("Export", "エクスポート"),
+            Rename => self.choose("Rename", "名前変更"),
+            Move => self.choose("Move", "移動"),
+            Delete => self.choose("Delete", "削除"),
+            Replace => self.choose("Replace", "置換"),
+        }
+    }
+}
+
+/// Run one numbered case in separate processes, one for each requested locale.
+/// Config environment variables belong to the child process only. Assert that
+/// the exact test ran, since the Rust harness accepts a filter matching nothing.
+fn isolated(name: &str, languages: &[Language], body: impl Fn(Language)) {
+    if std::env::var(CHILD).ok().as_deref() == Some(name) {
+        let locale = std::env::var(LOCALE).expect("child locale");
+        let language = languages
+            .iter()
+            .copied()
+            .find(|value| value.locale() == locale)
+            .expect("requested language");
+        localization::init(&localization::LocalizationConfig::default());
+        localization::set_locale(language.locale()).unwrap();
+        body(language);
+        return;
+    }
+    let scratch = Scratch::under(&std::env::temp_dir());
+    let mut failures = Vec::new();
+    for &language in languages {
+        let config = scratch.0.join(language.locale());
+        fs::create_dir(&config).unwrap();
+        let output = Command::new(std::env::current_exe().unwrap())
+            .arg("--exact")
+            .arg(format!("open_decision_ui_tests::{name}"))
+            .args(["--nocapture", "--test-threads=1"])
+            .env(CHILD, name)
+            .env(LOCALE, language.locale())
+            .env(ROOT, &config)
+            .env("APPDATA", &config)
+            .env("HOME", &config)
+            .env("XDG_CONFIG_HOME", &config)
+            .output()
+            .expect("run isolated UI test");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if !output.status.success() || !stdout.contains("running 1 test") {
+            failures.push(format!(
+                "{name} {}: {}\n{}\n{}",
+                language.locale(),
+                output.status,
+                stdout,
+                String::from_utf8_lossy(&output.stderr),
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+macro_rules! ui_test {
+    ($name:ident, $languages:expr, |$language:ident| $body:block) => {
+        #[test]
+        fn $name() {
+            isolated(stringify!($name), $languages, |$language| $body);
+        }
+    };
+}
+
+/// Real saved metadata and settings with distinct persisted identities.
+fn metadata(name: &str) -> ProjectFile {
+    ProjectFile {
+        project: ProjectMetadata {
+            format_version: PROJECT_FORMAT_VERSION,
+            name: name.into(),
+            description: None,
+            language: "en-US".into(),
+            save_id: PROJECT_ID.into(),
+            saved_at: "now".into(),
+        },
+        application: ApplicationMetadata {
+            id: APP_ID.into(),
+            name: "Open decision test".into(),
+            description: None,
+            language: "en-US".into(),
+            data_version: Some("test-v1".into()),
+        },
+    }
+}
+
+fn settings(name: &str) -> FrameworkSettings {
+    FrameworkSettings {
+        save_id: Some(PROJECT_ID.into()),
+        resources: vec![StoredResourceEntry {
+            resource_id: format!("registry-{name}"),
+            scope: StoredResourceScope::Project,
+            path: PathBuf::from(format!("{name}.urdf")),
+        }],
+        ..Default::default()
+    }
+}
+
+fn legacy(context: &ProjectContext, name: &str, payload: &str) {
+    fs::create_dir_all(context.framework_directory()).unwrap();
+    fs::create_dir_all(context.application_directory()).unwrap();
+    fs::create_dir_all(context.resource_root()).unwrap();
+    fs::write(context.project_file_path(), metadata(name).to_toml().unwrap()).unwrap();
+    fs::write(context.framework_settings_path(), settings(name).to_toml().unwrap()).unwrap();
+    fs::write(context.application_directory().join("data"), payload).unwrap();
+}
+
+/// Create an independent result only for display tests; never activate it.
+fn result() -> ProjectOpenResult {
+    ProjectOpenResult {
+        project_file: metadata("Project-B"),
+        framework_settings: F::Loaded(settings("Project-B")),
+        application_compatibility: C::Compatible,
+        application_consistency: S::Consistent,
+        pending_resource_operation: J::None,
+    }
+}
+
+fn journal(kind: StoredOperationKind) -> ResourceOperationJournal {
+    ResourceOperationJournal {
+        format_version: 1,
+        operation_id: OPERATION_ID.into(),
+        kind,
+        execution_route: StoredExecutionRoute::Application,
+        items: vec![],
+        application: Some(StoredApplicationJournalData {
+            format: PAYLOAD_SECRET.into(),
+            data: PAYLOAD_SECRET.as_bytes().to_vec(),
+        }),
+    }
+}
+
+fn converted(reason: Option<String>, handled: bool) -> C {
+    C::Converted { reason, handled }
+}
+
+fn incompatible(reason: Option<String>, handled: bool) -> C {
+    C::Incompatible { reason, handled }
+}
+
+fn inconsistent(reason: Option<String>, can_open: bool, can_recover: bool, handled: bool) -> S {
+    S::Inconsistent {
+        reason,
+        can_open,
+        can_recover,
+        handled,
+    }
+}
+
+fn mismatch() -> F {
+    F::SaveIdMismatch {
+        project_save_id: PROJECT_ID.into(),
+        framework_save_id: SETTINGS_ID.into(),
+    }
+}
+
+/// Application inspection is read-only; activation commits only on success.
+/// All calls are observed independently of the host's own event dispatch.
+struct AdapterState {
+    active: String,
+    compatibility: C,
+    consistency: S,
+    calls: Vec<&'static str>,
+    opened: Vec<(ProjectContext, ProjectContext, Option<String>)>,
+    fail_inspect: bool,
+    fail_open: bool,
+}
+
+impl Default for AdapterState {
+    fn default() -> Self {
+        Self {
+            active: String::new(),
+            compatibility: C::Compatible,
+            consistency: S::Consistent,
+            calls: vec![],
+            opened: vec![],
+            fail_inspect: false,
+            fail_open: false,
+        }
+    }
+}
+
+struct Adapter(Rc<RefCell<AdapterState>>);
+
+impl ApplicationProjectAdapter for Adapter {
+    type Error = String;
+
+    fn initialize_project(&mut self, _: &ProjectContext) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn inspect_project_data(&mut self, _: &ProjectContext, _: Option<&str>) -> Result<C, String> {
+        let mut state = self.0.borrow_mut();
+        state.calls.push("inspect");
+        if state.fail_inspect {
+            return Err("fixture inspection failure".into());
+        }
+        Ok(state.compatibility.clone())
+    }
+
+    fn check_project_consistency(&mut self, _: &ProjectContext) -> Result<S, String> {
+        let mut state = self.0.borrow_mut();
+        state.calls.push("consistency");
+        Ok(state.consistency.clone())
+    }
+
+    fn inspect_project_data_generation(
+        &mut self,
+        _: &ProjectContext,
+        _: &ProjectContext,
+        _: Option<&str>,
+    ) -> Result<Option<(C, S)>, String> {
+        let mut state = self.0.borrow_mut();
+        state.calls.push("generation-inspect");
+        Ok(Some((state.compatibility.clone(), state.consistency.clone())))
+    }
+
+    fn open_project_data(
+        &mut self,
+        root: &ProjectContext,
+        data: &ProjectContext,
+        version: Option<&str>,
+    ) -> Result<(), String> {
+        let mut state = self.0.borrow_mut();
+        state.calls.push("activate");
+        state.opened.push((root.clone(), data.clone(), version.map(str::to_owned)));
+        if state.fail_open {
+            return Err("fixture activation failure".into());
+        }
+        state.active = fs::read_to_string(data.application_directory().join("data"))
+            .map_err(|error| error.to_string())?;
+        Ok(())
+    }
+
+    fn save_project_data(&mut self, _: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
+        panic!("Open decision must not save")
+    }
+
+    fn save_project_data_as(&mut self, _: Option<&ProjectContext>, _: &ProjectContext, _: &str) -> Result<ApplicationSaveResult, String> {
+        panic!("Open decision must not save as")
+    }
+}
+
+/// State comparison excludes injected failure flags and observation counters.
+#[derive(Debug, PartialEq)]
+struct Snapshot {
+    session: Option<project_lifecycle::ProjectSession>,
+    metadata: Option<ProjectFile>,
+    settings: FrameworkSettings,
+    registry: resource_registry::ResourceRegistry,
+    active: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Event {
+    Application(ApplicationEvent),
+    Project(ProjectEvent),
+}
+
+/// Real egui text shapes in rendered order, with click locations from the
+/// actual UI. No separate test implementation of a dialog or its buttons.
+struct Screen {
+    labels: Vec<(String, egui::Pos2)>,
+}
+
+impl Screen {
+    fn new(output: &egui::FullOutput) -> Self {
+        fn collect(shape: &egui::Shape, labels: &mut Vec<(String, egui::Pos2)>) {
+            match shape {
+                egui::Shape::Text(text) => labels.push((
+                    text.galley.text().to_owned(),
+                    text.visual_bounding_rect().center(),
+                )),
+                egui::Shape::Vec(shapes) => {
+                    for shape in shapes {
+                        collect(shape, labels);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut labels = Vec::new();
+        for shape in &output.shapes {
+            collect(&shape.shape, &mut labels);
+        }
+        Self { labels }
+    }
+
+    fn text(&self) -> String {
+        self.labels.iter().map(|(label, _)| label.as_str()).collect::<Vec<_>>().join("\n")
+    }
+
+    fn contains(&self, value: &str) -> bool {
+        self.text().contains(value)
+    }
+
+    fn has(&self, value: &str) {
+        assert!(self.contains(value), "expected {value:?} in:\n{}", self.text());
+    }
+
+    fn lacks(&self, value: &str) {
+        assert!(!self.contains(value), "unexpected {value:?} in:\n{}", self.text());
+    }
+
+    fn position(&self, value: &str, index: usize) -> egui::Pos2 {
+        self.labels.iter().filter(|(label, _)| label == value)
+            .nth(index).map(|(_, pos)| *pos)
+            .unwrap_or_else(|| panic!("missing button {value:?} #{index} in:\n{}", self.text()))
+    }
+}
+
+/// An isolated FrameworkHost using the same fields as APP-EXIT-UT's fixture.
+/// Actual Controller opens use real saved files, not synthetic pending results.
+struct Fixture {
+    host: FrameworkHost,
+    ctx: egui::Context,
+    adapter: Rc<RefCell<AdapterState>>,
+    events: Rc<RefCell<Vec<Event>>>,
+    a: ProjectContext,
+    b: ProjectContext,
+    time: f64,
+    _scratch: Scratch,
+}
+
+impl Fixture {
+    fn new(current: bool) -> Self {
+        let scratch = Scratch::under(Path::new(&std::env::var_os(ROOT).expect("isolated child root")));
+        let a = ProjectContext::new(scratch.0.join("folder-a"));
+        let b = ProjectContext::new(scratch.0.join("folder-b 日本語"));
+        legacy(&a, "Project-A", "saved-A");
+        legacy(&b, "Project-B", "saved-B");
+        let adapter = Rc::new(RefCell::new(AdapterState::default()));
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let app_events = Rc::clone(&events);
+        let prj_events = Rc::clone(&events);
+        let mut app = Application::new(APP_ID, "Open decision test")
+            .project_adapter(Adapter(Rc::clone(&adapter)))
+            .on_application_event(move |event| app_events.borrow_mut().push(Event::Application(event)))
+            .on_project_event(move |event| prj_events.borrow_mut().push(Event::Project(event.clone())));
+        let mut controller = ProjectController::new(APP_ID, "Open decision test");
+        if current {
+            assert_eq!(controller.open(a.clone(), app.project_adapter.as_deref_mut().unwrap(), false), ProjectCommandResult::Completed);
+        }
+        adapter.borrow_mut().calls.clear();
+        adapter.borrow_mut().opened.clear();
+        let workspace_registry = workspace::WorkspaceRegistry::new();
+        let workspace_docks = workspace_dock::project_workspace(workspace_registry.get(workspace::DEFAULT_WORKSPACE_ID).unwrap()).unwrap();
+        Self {
+            host: FrameworkHost {
+                config: app.config,
+                unsaved_revision_seen: app.unsaved_notification.revision(),
+                unsaved_notification: app.unsaved_notification,
+                workspace_registry,
+                workspace_docks,
+                workspace_docks_by_id: Default::default(),
+                active_workspace_dock_id: workspace::DEFAULT_WORKSPACE_ID.to_owned(),
+                text_editors: app.text_editors,
+                text_editor_options: app.text_editor_options,
+                log_viewers: app.log_viewers,
+                tree_viewers: app.tree_viewers,
+                project_panel_provider: app.project_panel_provider,
+                project_panel_id: app.project_panel_id,
+                project_panel_refresh: app.project_panel_refresh,
+                project_panel_selection: Default::default(),
+                project_panel_lifecycle: Default::default(),
+                project_directory_watcher: None,
+                flow_editors: app.flow_editors,
+                property_panels: app.property_panels,
+                flow_property_links: app.flow_property_links,
+                controller_panels: app.controller_panels,
+                controller_property_links: app.controller_property_links,
+                project_controller: Some(controller),
+                project_adapter: app.project_adapter,
+                about_renderer: app.about_renderer,
+                project_properties_renderer: app.project_properties_renderer,
+                commands: app.commands,
+                menu_items: app.menu_items,
+                status: app.status,
+                application_events: app.application_events,
+                project_events: app.project_events,
+                registry_access_handler: app.registry_access_handler,
+                project_ui: Default::default(),
+                active_log_dialog: None,
+                recent_projects: Default::default(),
+                theme_editor: None,
+                fonts_initialized: false,
+                started_emitted: true,
+            },
+            ctx: egui::Context::default(),
+            adapter,
+            events,
+            a,
+            b,
+            time: 0.0,
+            _scratch: scratch,
+        }
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        let c = self.host.project_controller.as_ref().unwrap();
+        Snapshot {
+            session: c.session.clone(),
+            metadata: c.project_file.clone(),
+            settings: c.framework_settings.clone(),
+            registry: c.resource_registry.clone(),
+            active: self.adapter.borrow().active.clone(),
+        }
+    }
+
+    /// Exact file-list and byte comparisons (stronger than a digest comparison)
+    /// for both test Projects, including generation files and journals.
+    fn files(&self) -> BTreeMap<PathBuf, Vec<u8>> {
+        fn walk(path: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {
+            for entry in fs::read_dir(path).unwrap() {
+                let entry = entry.unwrap();
+                if entry.file_type().unwrap().is_dir() {
+                    walk(&entry.path(), files);
+                } else {
+                    files.insert(entry.path(), fs::read(entry.path()).unwrap());
+                }
+            }
+        }
+        let mut files = BTreeMap::new();
+        walk(self.a.root(), &mut files);
+        walk(self.b.root(), &mut files);
+        files
+    }
+
+    fn dirty(&mut self, dirty: ProjectDirtyState) {
+        self.host.project_controller.as_mut().unwrap().session.as_mut().unwrap().dirty = dirty;
+        self.adapter.borrow_mut().active = "dirty-A".into();
+    }
+
+    fn synthetic(&mut self, context: ProjectContext, result: ProjectOpenResult) {
+        self.host.project_ui.pending_open = Some((context, result, false));
+    }
+
+    fn inspect(&mut self, target: ProjectContext) {
+        self.host.open_project_at(target.root().to_path_buf());
+    }
+
+    /// Render the production dialog and, optionally, exercise the same native
+    /// viewport logic and menu request entry as APP-EXIT-UT.
+    fn frame(&mut self, native_exit: bool, menu_exit: bool, events: Vec<egui::Event>) -> egui::FullOutput {
+        self.time += 0.1;
+        let modifiers = events.iter().find_map(|event| match event {
+            egui::Event::Key { modifiers, .. } => Some(*modifiers),
+            _ => None,
+        });
+        let mut input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 1000.0))),
+            time: Some(self.time),
+            modifiers: modifiers.unwrap_or_default(),
+            events,
+            ..Default::default()
+        };
+        if native_exit {
+            input.viewports.entry(egui::ViewportId::ROOT).or_default().events.push(egui::ViewportEvent::Close);
+        }
+        let mut frame = eframe::Frame::_new_kittest();
+        self.ctx.run_ui(input, |ui| {
+            eframe::App::logic(&mut self.host, ui.ctx(), &mut frame);
+            self.host.project_shortcuts(ui);
+            if menu_exit {
+                self.host.request_exit(ui.ctx());
+            }
+            self.host.project_dialogs(ui.ctx());
+        })
+    }
+
+    fn render(&mut self) -> Screen {
+        // Give egui time to establish the window's initial layout.
+        for _ in 0..3 {
+            let _ = self.frame(false, false, vec![]);
+        }
+        Screen::new(&self.frame(false, false, vec![]))
+    }
+
+    fn click(&mut self, label: &str, index: usize) {
+        let pos = self.render().position(label, index);
+        let _ = self.frame(false, false, vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+        let _ = self.frame(false, false, vec![egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+    }
+
+    /// Regression cases must exercise the old button on the RED baseline too;
+    /// the separate display tests require the new localized label explicitly.
+    fn continue_open(&mut self, language: Language) {
+        let screen = self.render();
+        let old = localization::text("project.attention.open_recovery");
+        let label = if screen.labels.iter().any(|(text, _)| text == language.proceed()) {
+            language.proceed()
+        } else {
+            &old
+        };
+        self.click(label, 0);
+    }
+
+    fn no_activation(&self) {
+        assert!(self.adapter.borrow().opened.is_empty());
+        assert!(self.events.borrow().is_empty());
+    }
+}
+
+/// Validate all eight independent reason flags, order and shared messages.
+/// Expected IDs are supplied by each test, not computed from product results.
+fn reasons(screen: &Screen, language: Language, expected: &[usize], defaults: bool, denied: bool) {
+    let text = screen.text();
+    let mut previous = None;
+    for &number in expected {
+        let reason = language.reasons()[number - 1];
+        let offset = text.find(reason).unwrap_or_else(|| panic!("R{number:02} missing:\n{text}"));
+        assert!(previous.is_none_or(|last| last < offset), "wrong reason order:\n{text}");
+        assert_eq!(text.matches(reason).count(), 1, "duplicate reason R{number:02}");
+        previous = Some(offset);
+    }
+    for (index, reason) in language.reasons().iter().enumerate() {
+        if !expected.contains(&(index + 1)) {
+            screen.lacks(reason);
+        }
+    }
+    assert_eq!(screen.contains(language.defaults()), defaults, "{text}");
+    assert_eq!(screen.contains(language.denied()), denied, "{text}");
+    screen.has(language.title());
+    screen.has(language.proceed());
+    screen.has(language.cancel());
+    screen.lacks("Open with recovery defaults");
+    screen.lacks("復旧用の既定値で開く");
+}
+
+fn isolated_reason(language: Language, candidate: ProjectOpenResult, expected: usize, defaults: bool, denied: bool) -> Fixture {
+    assert!(project_open::open_requires_user_decision(&candidate));
+    assert_eq!(project_open::open_can_continue(&candidate), !denied);
+    let mut fixture = Fixture::new(true);
+    let before = fixture.snapshot();
+    fixture.synthetic(fixture.b.clone(), candidate);
+    let screen = fixture.render();
+    reasons(&screen, language, &[expected], defaults, denied);
+    assert_eq!(fixture.snapshot(), before);
+    fixture.no_activation();
+    fixture
+}
+
+fn count_command(output: &egui::FullOutput, command: egui::ViewportCommand) -> usize {
+    output.viewport_output.get(&egui::ViewportId::ROOT).map_or(0, |root| {
+        root.commands.iter().filter(|value| **value == command).count()
+    })
+}
+
+const EN: &[Language] = &[Language::En];
+const BOTH: &[Language] = &[Language::En, Language::Ja];
+
+
+/// OPEN-UI-UT-01: the target is the candidate, not the current Project.
+ui_test!(open_ui_ut_01_candidate, EN, |language| {
+    for (current, same_name) in [(true, false), (true, true), (false, false)] {
+        let mut f = Fixture::new(current);
+        let before = f.snapshot();
+        let mut r = result();
+        if same_name {
+            r.project_file.project.name = "Project-A".into();
+        }
+        r.framework_settings = F::MissingUseDefaults;
+        f.synthetic(f.b.clone(), r.clone());
+        let s = f.render();
+        s.has(language.target());
+        s.has(&r.project_file.project.name);
+        s.has(&f.b.root().to_string_lossy());
+        s.lacks(&f.a.root().to_string_lossy());
+        if !same_name {
+            s.lacks("Project-A");
+        }
+        assert_eq!(f.snapshot(), before);
+        f.no_activation();
+    }
+});
+
+/// OPEN-UI-UT-02: committed generation data must not replace the outer Root.
+ui_test!(open_ui_ut_02_absolute_root, EN, |language| {
+    for generation in [false, true] {
+        let mut f = Fixture::new(true);
+        let before = f.snapshot();
+        let data = if generation {
+            let stage = begin_generation(&f.b, "snapshot").unwrap();
+            fs::create_dir_all(stage.join("application")).unwrap();
+            fs::write(stage.join("application/data"), "generation").unwrap();
+            fs::write(stage.join("project.toml"), metadata("Project-B").to_toml().unwrap()).unwrap();
+            fs::write(stage.join("framework_settings.toml"), settings("Project-B").to_toml().unwrap()).unwrap();
+            validate_and_commit_generation(&f.b, "snapshot", APP_ID, PROJECT_ID, |_| Ok(())).unwrap();
+            let mut j = journal(StoredOperationKind::Delete);
+            j.execution_route = StoredExecutionRoute::Framework;
+            j.application = None;
+            j.save(&f.b).unwrap();
+            Some(generation_path(&f.b, "snapshot").unwrap())
+        } else {
+            fs::remove_file(f.b.framework_settings_path()).unwrap();
+            None
+        };
+        f.inspect(f.b.clone());
+        let pending = f.host.project_ui.pending_open.clone().expect("real pending candidate");
+        let files = f.files();
+        let s = f.render();
+        s.has(language.target());
+        s.has(&f.b.root().to_string_lossy());
+        assert!(f.b.root().is_absolute());
+        if let Some(data) = data {
+            s.lacks(&data.to_string_lossy());
+        }
+        assert_eq!(f.host.project_ui.pending_open, Some(pending));
+        assert_eq!(f.snapshot(), before);
+        assert_eq!(f.files(), files);
+        f.no_activation();
+    }
+});
+
+/// A deleted current directory reliably makes current_dir() fail on Unix.
+/// It is not portable to Windows (the OS may lock the current directory).
+#[cfg(unix)]
+fn unavailable_root(language: Language) {
+    let mut f = Fixture::new(true);
+    let root = ProjectContext::new("unresolved-relative-root");
+    let mut r = result();
+    r.framework_settings = F::MissingUseDefaults;
+    f.synthetic(root.clone(), r.clone());
+    let old = std::env::current_dir().unwrap();
+    let deleted = Scratch::under(&f._scratch.0);
+    std::env::set_current_dir(&deleted.0).unwrap();
+    fs::remove_dir(&deleted.0).unwrap();
+    let unavailable = std::env::current_dir().is_err();
+    // Restore cwd even if the display assertion or a future implementation panics.
+    let capture = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f.render()));
+    std::env::set_current_dir(old).unwrap();
+    let s = capture.unwrap();
+    assert!(unavailable);
+    s.has("unresolved-relative-root");
+    // Exact path-error translation is not specified; require the selected language.
+    let text = s.text().to_lowercase();
+    match language {
+        Language::En => assert!(text.contains("unavailable") || text.contains("could not") || text.contains("cannot determine") || text.contains("unable to")),
+        Language::Ja => assert!(text.contains("取得") && (text.contains("できま") || text.contains("不能"))),
+    }
+    assert_eq!(f.host.project_ui.pending_open, Some((root, r, false)));
+    f.no_activation();
+}
+
+/// OPEN-UI-UT-03: resolve only for display; no existence check or reinspection.
+ui_test!(open_ui_ut_03_relative_root, BOTH, |language| {
+    for root in [
+        PathBuf::from("relative 日本語"),
+        std::env::current_dir().unwrap().join("nonexistent absolute 日本語"),
+    ] {
+        let mut f = Fixture::new(true);
+        let context = ProjectContext::new(root.clone());
+        let mut r = result();
+        r.framework_settings = F::MissingUseDefaults;
+        f.synthetic(context.clone(), r.clone());
+        let before = f.snapshot();
+        let s = f.render();
+        s.has(&std::env::current_dir().unwrap().join(&root).to_string_lossy());
+        s.has(language.proceed());
+        assert_eq!(f.host.project_ui.pending_open, Some((context, r, false)));
+        assert_eq!(f.snapshot(), before);
+        assert!(f.adapter.borrow().calls.is_empty());
+        f.no_activation();
+    }
+    #[cfg(unix)]
+    unavailable_root(language);
+});
+
+/// OPEN-UI-UT-04: missing Framework settings, no technical detail.
+ui_test!(open_ui_ut_04_missing, EN, |language| {
+    let mut r = result();
+    r.framework_settings = F::MissingUseDefaults;
+    let mut f = isolated_reason(language, r, 1, true, false);
+    f.render().lacks(language.details());
+});
+
+/// OPEN-UI-UT-05: technical error stays folded until requested.
+ui_test!(open_ui_ut_05_invalid_settings, EN, |language| {
+    let mut r = result();
+    let reason = "framework-parser-reason 日本語";
+    r.framework_settings = F::InvalidUseDefaults { reason: reason.into() };
+    let mut f = isolated_reason(language, r, 2, true, false);
+    f.render().lacks(reason);
+    f.click(language.details(), 0);
+    let s = f.render();
+    s.has(reason);
+    s.has(language.defaults());
+    f.no_activation();
+});
+
+/// OPEN-UI-UT-06: both Save IDs belong to their own labels.
+ui_test!(open_ui_ut_06_save_ids, EN, |language| {
+    let mut r = result();
+    r.framework_settings = mismatch();
+    let mut f = isolated_reason(language, r, 3, true, false);
+    let s = f.render();
+    s.lacks(PROJECT_ID);
+    s.lacks(SETTINGS_ID);
+    f.click(language.details(), 0);
+    assert_save_ids(&f.render());
+    f.no_activation();
+});
+
+fn assert_save_ids(s: &Screen) {
+    let text = s.text();
+    let first = text.find("Project Save ID").expect("Project ID label");
+    let second = text.find("Framework Save ID").expect("Framework ID label");
+    let p = text.find(PROJECT_ID).expect("Project ID value");
+    let f = text.find(SETTINGS_ID).expect("Framework ID value");
+    assert!(first < p && p < second && second < f, "{text}");
+}
+
+/// OPEN-UI-UT-07: conversion is an inspection result, not a save/open result.
+ui_test!(open_ui_ut_07_converted, EN, |language| {
+    let mut r = result();
+    r.application_compatibility = converted(Some("converted-detail".into()), false);
+    let mut f = isolated_reason(language, r, 4, false, false);
+    let s = f.render();
+    s.has("converted-detail");
+    s.lacks(language.details());
+    s.lacks("Project opened");
+    s.lacks("Project saved");
+});
+
+/// OPEN-UI-UT-08: incompatibility remains a refusal regardless of reason.
+ui_test!(open_ui_ut_08_incompatible, EN, |language| {
+    let mut r = result();
+    r.application_compatibility = incompatible(Some("incompatible-detail".into()), false);
+    let mut f = isolated_reason(language, r, 5, false, true);
+    f.render().has("incompatible-detail");
+});
+
+/// OPEN-UI-UT-09: only the existing can_open flag controls consistency refusal.
+ui_test!(open_ui_ut_09_inconsistent, EN, |language| {
+    for can_open in [false, true] {
+        let mut r = result();
+        r.application_consistency = inconsistent(Some("inconsistent-detail".into()), can_open, false, false);
+        let mut f = isolated_reason(language, r, 6, false, !can_open);
+        f.render().has("inconsistent-detail");
+    }
+});
+
+const KINDS: [StoredOperationKind; 6] = [
+    StoredOperationKind::Import, StoredOperationKind::Export, StoredOperationKind::Rename,
+    StoredOperationKind::Move, StoredOperationKind::Delete, StoredOperationKind::Replace,
+];
+
+/// OPEN-UI-UT-10: every operation kind and ID; never expose private payload.
+ui_test!(open_ui_ut_10_pending_journal, BOTH, |language| {
+    for kind in KINDS {
+        let mut r = result();
+        r.pending_resource_operation = J::Pending(journal(kind));
+        let mut f = isolated_reason(language, r, 7, false, false);
+        let s = f.render();
+        s.lacks(OPERATION_ID);
+        s.lacks(PAYLOAD_SECRET);
+        f.click(language.details(), 0);
+        let s = f.render();
+        s.has(language.choose("Operation ID", "操作ID"));
+        s.has(language.choose("Operation type", "操作種別"));
+        s.has(OPERATION_ID);
+        s.has(language.kind(kind));
+        s.lacks(PAYLOAD_SECRET);
+        f.no_activation();
+    }
+});
+
+/// OPEN-UI-UT-11: invalid journal is distinct from a pending operation.
+ui_test!(open_ui_ut_11_invalid_journal, EN, |language| {
+    let mut r = result();
+    r.pending_resource_operation = J::Invalid { reason: "journal-parser-error".into() };
+    let mut f = isolated_reason(language, r, 8, false, false);
+    f.render().lacks("journal-parser-error");
+    f.click(language.details(), 0);
+    let s = f.render();
+    s.has("journal-parser-error");
+    s.lacks("Operation ID");
+    s.lacks("Operation type");
+});
+
+/// OPEN-UI-UT-12: independent reason, handled, can_open and can_recover axes.
+ui_test!(open_ui_ut_12_application_flags, EN, |language| {
+    for reason in [None, Some(String::new()), Some("raw application reason 日本語".to_owned())] {
+        for handled in [false, true] {
+            for number in [4, 5] {
+                let mut r = result();
+                r.application_compatibility = if number == 4 {
+                    converted(reason.clone(), handled)
+                } else {
+                    incompatible(reason.clone(), handled)
+                };
+                let mut f = isolated_reason(language, r, number, false, number == 5);
+                let s = f.render();
+                assert_eq!(s.contains("raw application reason 日本語"), reason.as_ref().is_some_and(|v| !v.is_empty()));
+                s.lacks(language.details());
+            }
+            for can_open in [false, true] {
+                for can_recover in [false, true] {
+                    let mut r = result();
+                    r.application_consistency = inconsistent(reason.clone(), can_open, can_recover, handled);
+                    let mut f = isolated_reason(language, r, 6, false, !can_open);
+                    let s = f.render();
+                    assert_eq!(s.contains("raw application reason 日本語"), reason.as_ref().is_some_and(|v| !v.is_empty()));
+                    s.lacks(language.details());
+                }
+            }
+        }
+    }
+});
+
+/// OPEN-UI-UT-13: independent 4 x 3 x 3 x 3 decision matrix.
+ui_test!(open_ui_ut_13_matrix, EN, |language| {
+    let mut counts = [0, 0, 0];
+    let mut failures = Vec::new();
+    for f_index in 0..4 {
+        for c in 0..3 {
+            for s in 0..3 {
+                for j in 0..3 {
+                    let id = format!("OPEN-UI-UT-13-F{f_index}-C{c}-S{s}-J{j}");
+                    let expected: Vec<_> = [[0, 1, 2, 3][f_index], [0, 4, 5][c], [0, 6, 6][s], [0, 7, 8][j]]
+                        .into_iter().filter(|v| *v != 0).collect();
+                    let denied = c == 2 || s == 2;
+                    counts[if expected.is_empty() { 0 } else if denied { 2 } else { 1 }] += 1;
+                    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        let mut r = result();
+                        r.framework_settings = match f_index {
+                            0 => F::Loaded(settings("Project-B")),
+                            1 => F::MissingUseDefaults,
+                            2 => F::InvalidUseDefaults { reason: "matrix-framework".into() },
+                            _ => mismatch(),
+                        };
+                        r.application_compatibility = match c {
+                            0 => C::Compatible,
+                            1 => converted(None, false),
+                            _ => incompatible(None, false),
+                        };
+                        r.application_consistency = match s {
+                            0 => S::Consistent,
+                            _ => inconsistent(None, s == 1, false, false),
+                        };
+                        r.pending_resource_operation = match j {
+                            0 => J::None,
+                            1 => J::Pending(journal(StoredOperationKind::Delete)),
+                            _ => J::Invalid { reason: "matrix-journal".into() },
+                        };
+                        assert_eq!(project_open::open_requires_user_decision(&r), !expected.is_empty());
+                        assert_eq!(project_open::open_can_continue(&r), !denied);
+                        let mut f = Fixture::new(true);
+                        if expected.is_empty() {
+                            f.render().lacks(language.title());
+                        } else {
+                            f.synthetic(f.b.clone(), r);
+                            reasons(&f.render(), language, &expected, f_index != 0, denied);
+                            f.no_activation();
+                        }
+                    }));
+                    if outcome.is_err() {
+                        failures.push(id);
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(counts, [1, 47, 60]);
+    assert!(failures.is_empty(), "failed cases: {failures:?}");
+});
+
+/// OPEN-UI-UT-14: separate fold state, empty detail and no-detail variants.
+ui_test!(open_ui_ut_14_independent_details, EN, |language| {
+    for ids in [true, false] {
+        let mut f = Fixture::new(true);
+        let mut r = result();
+        let (first, second) = if ids {
+            r.framework_settings = mismatch();
+            r.pending_resource_operation = J::Pending(journal(StoredOperationKind::Delete));
+            (PROJECT_ID, OPERATION_ID)
+        } else {
+            r.framework_settings = F::InvalidUseDefaults { reason: "framework-detail".into() };
+            r.pending_resource_operation = J::Invalid { reason: "journal-detail".into() };
+            ("framework-detail", "journal-detail")
+        };
+        r.application_compatibility = incompatible(None, false);
+        f.synthetic(f.b.clone(), r);
+        let s = f.render();
+        s.lacks(first);
+        s.lacks(second);
+        f.click(language.details(), 0);
+        let s = f.render();
+        s.has(first);
+        s.lacks(second);
+        // Close the first item before locating the second (the English detail
+        // field caption may also be "Details").
+        f.click(language.details(), 0);
+        f.render().lacks(first);
+        f.click(language.details(), 1);
+        let s = f.render();
+        s.lacks(first);
+        s.has(second);
+        s.has(language.denied());
+        s.has(language.defaults());
+        f.click(language.details(), 0);
+        let s = f.render();
+        s.has(first);
+        s.has(second);
+        s.lacks(PAYLOAD_SECRET);
+        f.no_activation();
+    }
+    for (invalid_framework, invalid_journal) in [(true, false), (false, true), (true, true)] {
+        let mut f = Fixture::new(true);
+        let mut r = result();
+        if invalid_framework {
+            r.framework_settings = F::InvalidUseDefaults { reason: String::new() };
+        }
+        if invalid_journal {
+            r.pending_resource_operation = J::Invalid { reason: String::new() };
+        }
+        f.synthetic(f.b.clone(), r);
+        f.render().lacks(language.details());
+    }
+});
+
+/// Write a real mismatch before inspection (not a fabricated authorization).
+fn mismatch_on_disk(context: &ProjectContext, id: &str) {
+    let mut value = settings("candidate");
+    value.save_id = Some(id.to_owned());
+    fs::write(context.framework_settings_path(), value.to_toml().unwrap()).unwrap();
+}
+
+/// OPEN-UI-UT-15: frame retention and reset after same/different candidate.
+ui_test!(open_ui_ut_15_detail_reset, EN, |language| {
+    let mut f = Fixture::new(true);
+    mismatch_on_disk(&f.b, SETTINGS_ID);
+    mismatch_on_disk(&f.a, "other-framework-id");
+    let before = f.snapshot();
+    let files = f.files();
+    let other = f.a.clone();
+    let target = f.b.clone();
+    for (candidate, id) in [(target.clone(), SETTINGS_ID), (target, SETTINGS_ID), (other, "other-framework-id")] {
+        f.inspect(candidate);
+        let pending = f.host.project_ui.pending_open.clone();
+        f.render().lacks(id);
+        let calls = f.adapter.borrow().calls.clone();
+        f.click(language.details(), 0);
+        for _ in 0..3 {
+            f.render().has(id);
+        }
+        assert_eq!(f.host.project_ui.pending_open, pending);
+        assert_eq!(f.adapter.borrow().calls, calls);
+        f.click(language.cancel(), 0);
+        assert!(f.host.project_ui.pending_open.is_none());
+        assert_eq!(f.snapshot(), before);
+        assert_eq!(f.files(), files);
+        f.no_activation();
+    }
+    let mut fresh = Fixture::new(true);
+    mismatch_on_disk(&fresh.b, SETTINGS_ID);
+    fresh.inspect(fresh.b.clone());
+    fresh.render().lacks(SETTINGS_ID);
+});
+
+/// OPEN-UI-UT-16: both locales, labels, reason text and original data.
+ui_test!(open_ui_ut_16_localization, BOTH, |language| {
+    for n in 1..=8 {
+        let mut r = result();
+        r.project_file.project.name = "候補 Project-X".into();
+        match n {
+            1 => r.framework_settings = F::MissingUseDefaults,
+            2 => r.framework_settings = F::InvalidUseDefaults { reason: "raw-framework-日本語".into() },
+            3 => r.framework_settings = mismatch(),
+            4 => r.application_compatibility = converted(Some("raw-application-日本語".into()), false),
+            5 => r.application_compatibility = incompatible(Some("raw-application-日本語".into()), false),
+            6 => r.application_consistency = inconsistent(Some("raw-application-日本語".into()), true, false, false),
+            7 => r.pending_resource_operation = J::Pending(journal(StoredOperationKind::Move)),
+            _ => r.pending_resource_operation = J::Invalid { reason: "raw-journal-日本語".into() },
+        }
+        let mut f = isolated_reason(language, r, n, n <= 3, n == 5);
+        let s = f.render();
+        s.has(language.target());
+        s.has("候補 Project-X");
+        s.has(&f.b.root().to_string_lossy());
+        if (4..=6).contains(&n) {
+            s.has("raw-application-日本語");
+        }
+        if [2, 3, 7, 8].contains(&n) {
+            f.click(language.details(), 0);
+            let s = f.render();
+            match n {
+                2 | 8 => {
+                    s.has(language.choose("Details", "詳細理由"));
+                    s.has(if n == 2 { "raw-framework-日本語" } else { "raw-journal-日本語" });
+                }
+                3 => assert_save_ids(&s),
+                7 => {
+                    s.has(language.choose("Operation ID", "操作ID"));
+                    s.has(language.choose("Operation type", "操作種別"));
+                    s.has(language.kind(StoredOperationKind::Move));
+                }
+                _ => unreachable!(),
+            }
+        }
+        if n == 3 && language == Language::Ja {
+            f.render().has("ProjectとFramework設定の保存識別情報が異なります。");
+        }
+    }
+    let mut r = result();
+    r.application_consistency = inconsistent(None, false, false, false);
+    isolated_reason(language, r, 6, false, true);
+    // All six localized operation kinds are also checked by UT-10.
+    #[cfg(unix)]
+    unavailable_root(language);
+});
+
+/// Successful normal Open or accepted decision must activate exactly once.
+fn assert_opened(f: &Fixture, target: &ProjectContext, name: &str, payload: &str) {
+    assert_eq!(
+        f.adapter.borrow().opened,
+        [(target.clone(), target.clone(), Some("test-v1".into()))],
+    );
+    assert_eq!(f.adapter.borrow().active, payload);
+    assert_eq!(
+        f.host.project_controller.as_ref().unwrap().session.as_ref().unwrap().context(),
+        Some(target),
+    );
+    assert_eq!(
+        *f.events.borrow(),
+        [Event::Project(ProjectEvent::new(
+            ProjectEventKind::Opened, Some(target.root().to_path_buf()), Some(name.into()),
+        ))],
+    );
+}
+
+/// OPEN-UI-UT-17: errors and normal opens never show the decision window.
+ui_test!(open_ui_ut_17_normal_and_error, EN, |language| {
+    {
+        let mut f = Fixture::new(true);
+        f.render().lacks(language.title());
+        assert!(f.host.project_ui.pending_open.is_none());
+        f.no_activation();
+        let files = f.files();
+        f.inspect(f.b.clone());
+        f.render().lacks(language.title());
+        assert_opened(&f, &f.b, "Project-B", "saved-B");
+        assert!(f.host.project_ui.pending_open.is_none());
+        assert_eq!(f.files(), files);
+    }
+    {
+        let mut f = Fixture::new(true);
+        f.adapter.borrow_mut().fail_inspect = true;
+        let before = f.snapshot();
+        let files = f.files();
+        f.inspect(f.b.clone());
+        assert!(f.host.project_ui.message.is_some());
+        f.render().lacks(language.title());
+        assert!(f.host.project_ui.pending_open.is_none());
+        assert_eq!(f.snapshot(), before);
+        assert_eq!(f.files(), files);
+        f.no_activation();
+    }
+});
+
+/// OPEN-UI-UT-18: use the real disabled button, never direct accept for UI test.
+ui_test!(open_ui_ut_18_blocked_button, EN, |language| {
+    for (incompat, inconsistency) in [(true, false), (false, true), (true, true)] {
+        let mut f = Fixture::new(true);
+        if incompat {
+            f.adapter.borrow_mut().compatibility = incompatible(Some("blocked-C".into()), false);
+        }
+        if inconsistency {
+            f.adapter.borrow_mut().consistency = inconsistent(Some("blocked-S".into()), false, true, false);
+        }
+        let before = f.snapshot();
+        let files = f.files();
+        f.inspect(f.b.clone());
+        let pending = f.host.project_ui.pending_open.clone().expect("blocked candidate");
+        assert!(!project_open::open_can_continue(&pending.1));
+        let calls = f.adapter.borrow().calls.clone();
+        f.continue_open(language);
+        assert_eq!(f.host.project_ui.pending_open, Some(pending));
+        assert_eq!(f.adapter.borrow().calls, calls);
+        assert_eq!(f.snapshot(), before);
+        assert_eq!(f.files(), files);
+        f.no_activation();
+        f.click(language.cancel(), 0);
+        assert!(f.host.project_ui.pending_open.is_none());
+        assert_eq!(f.snapshot(), before);
+        f.no_activation();
+    }
+});
+
+/// OPEN-UI-UT-19: real acceptance, activation failure, stale metadata rejection.
+ui_test!(open_ui_ut_19_continue, EN, |language| {
+    for expand in [false, true] {
+        for outcome in 0..3 {
+            let mut f = Fixture::new(true);
+            mismatch_on_disk(&f.b, SETTINGS_ID);
+            f.adapter.borrow_mut().fail_open = outcome == 1;
+            let before = f.snapshot();
+            f.inspect(f.b.clone());
+            let pending = f.host.project_ui.pending_open.clone().expect("real inspected candidate");
+            assert_eq!(pending.0, f.b);
+            assert!(!pending.2);
+            assert_eq!(f.snapshot(), before);
+            f.no_activation();
+            let before_detail = f.files();
+            if expand {
+                f.click(language.details(), 0);
+                assert_save_ids(&f.render());
+            }
+            assert_eq!(f.host.project_ui.pending_open, Some(pending));
+            assert_eq!(f.snapshot(), before);
+            assert_eq!(f.files(), before_detail);
+            if outcome == 2 {
+                fs::write(f.b.project_file_path(), metadata("changed-after-inspection").to_toml().unwrap()).unwrap();
+            }
+            let files = f.files();
+            f.continue_open(language);
+            assert!(f.host.project_ui.pending_open.is_none());
+            assert_eq!(f.files(), files);
+            if outcome == 0 {
+                assert_opened(&f, &f.b, "Project-B", "saved-B");
+                let controller = f.host.project_controller.as_ref().unwrap();
+                assert_eq!(controller.framework_settings, FrameworkSettings::default());
+                assert!(controller.session.as_ref().unwrap().dirty.framework);
+            } else {
+                assert_eq!(f.adapter.borrow().opened.len(), if outcome == 1 { 1 } else { 0 });
+                assert_eq!(f.snapshot(), before);
+                assert!(f.events.borrow().is_empty());
+                assert!(f.host.project_ui.message.is_some());
+            }
+            let attempts = f.adapter.borrow().opened.len();
+            let events = f.events.borrow().len();
+            f.render().lacks(language.title());
+            assert_eq!(f.adapter.borrow().opened.len(), attempts);
+            assert_eq!(f.events.borrow().len(), events);
+        }
+    }
+});
+
+/// OPEN-UI-UT-20: cancel discards one-shot controller authorization, too.
+ui_test!(open_ui_ut_20_cancel, EN, |language| {
+    for same_root in [false, true] {
+        for blocked in [false, true] {
+            let mut f = Fixture::new(true);
+            let target = if same_root { f.a.clone() } else { f.b.clone() };
+            mismatch_on_disk(&target, SETTINGS_ID);
+            f.dirty(ProjectDirtyState { metadata: true, framework: true, application: true });
+            if blocked {
+                f.adapter.borrow_mut().compatibility = incompatible(None, false);
+            }
+            let before = f.snapshot();
+            let files = f.files();
+            f.host.open_project_at_confirmed(target.root().to_path_buf(), true);
+            let (context, r, confirmed) = f.host.project_ui.pending_open.clone().expect("inspected candidate");
+            assert!(confirmed);
+            f.click(language.details(), 0);
+            assert_save_ids(&f.render());
+            f.click(language.cancel(), 0);
+            assert!(f.host.project_ui.pending_open.is_none());
+            let rejected = f.host.project_controller.as_mut().unwrap().accept_open(
+                context, r, f.host.project_adapter.as_deref_mut().unwrap(), confirmed,
+            );
+            assert!(matches!(rejected, ProjectCommandResult::Failed(ref msg) if msg.contains("requires controller inspection")));
+            assert_eq!(f.snapshot(), before);
+            assert_eq!(f.files(), files);
+            f.no_activation();
+            let previous_calls = f.adapter.borrow().calls.len();
+            f.host.open_project_at_confirmed(target.root().to_path_buf(), true);
+            assert!(f.host.project_ui.pending_open.is_some());
+            assert!(f.adapter.borrow().calls.len() > previous_calls);
+            f.render().lacks(SETTINGS_ID);
+            f.no_activation();
+        }
+    }
+});
+
+/// Issue each of the three established Application exit requests.
+fn exit_request(f: &mut Fixture, route: usize) -> egui::FullOutput {
+    match route {
+        0 => f.frame(true, false, vec![]),
+        1 => f.frame(false, true, vec![]),
+        _ => {
+            let output = f.frame(false, false, vec![egui::Event::Key {
+                key: egui::Key::F4,
+                physical_key: Some(egui::Key::F4),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::ALT,
+            }]);
+            let _ = f.frame(false, false, vec![egui::Event::Key {
+                key: egui::Key::F4,
+                physical_key: Some(egui::Key::F4),
+                pressed: false,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+            output
+        }
+    }
+}
+
+/// OPEN-UI-UT-21: pending Open excludes duplicate exits; cancellation releases it.
+ui_test!(open_ui_ut_21_exit_wait, EN, |language| {
+    for route in 0..3 {
+        for blocked in [false, true] {
+            for expanded in [false, true] {
+                let mut f = Fixture::new(true);
+                f.dirty(ProjectDirtyState { application: true, ..Default::default() });
+                mismatch_on_disk(&f.b, SETTINGS_ID);
+                if blocked {
+                    f.adapter.borrow_mut().compatibility = incompatible(None, false);
+                }
+                let before = f.snapshot();
+                let files = f.files();
+                f.host.open_project_at_confirmed(f.b.root().to_path_buf(), true);
+                let pending = f.host.project_ui.pending_open.clone().expect("real candidate");
+                if expanded {
+                    f.click(language.details(), 0);
+                }
+                let calls = f.adapter.borrow().calls.clone();
+                for _ in 0..2 {
+                    let output = exit_request(&mut f, route);
+                    assert_eq!(count_command(&output, egui::ViewportCommand::Close), 0);
+                    if route == 0 {
+                        assert_eq!(count_command(&output, egui::ViewportCommand::CancelClose), 1);
+                    }
+                    assert!(f.host.project_ui.pending_dirty.is_none());
+                    assert!(!f.host.project_ui.exit_authorized);
+                    assert_eq!(f.host.project_ui.pending_open, Some(pending.clone()));
+                    let s = f.render();
+                    s.has(language.reasons()[2]);
+                    assert_eq!(s.contains(SETTINGS_ID), expanded);
+                    assert_eq!(s.contains(language.denied()), blocked);
+                    assert_eq!(f.snapshot(), before);
+                    assert_eq!(f.files(), files);
+                    assert_eq!(f.adapter.borrow().calls, calls);
+                    f.no_activation();
+                }
+                f.click(language.cancel(), 0);
+                assert!(f.host.project_ui.pending_open.is_none());
+                let output = exit_request(&mut f, route);
+                assert_eq!(count_command(&output, egui::ViewportCommand::Close), 0);
+                assert!(matches!(f.host.project_ui.pending_dirty, Some(PendingDirtyAction::Exit)));
+                assert_eq!(f.events.borrow().iter().filter(|event| **event == Event::Application(ApplicationEvent::CloseRequested)).count(), 1);
+                assert_eq!(f.snapshot(), before);
+                assert_eq!(f.files(), files);
+            }
+        }
+    }
+});
+
+/// OPEN-UI-UT-22: dirty-owner and decision outcome cross-product.
+ui_test!(open_ui_ut_22_dirty_order, EN, |language| {
+    for owner in 0..5 {
+        for outcome in 0..4 {
+            let mut f = Fixture::new(true);
+            let dirty = ProjectDirtyState {
+                metadata: owner == 0 || owner == 3,
+                framework: owner == 1 || owner == 3,
+                application: owner == 2 || owner == 3,
+            };
+            f.dirty(dirty);
+            if owner == 4 {
+                f.host.unsaved_notification.mark_unsaved();
+            }
+            f.adapter.borrow_mut().compatibility = converted(Some("dirty-open-conversion".into()), false);
+            f.adapter.borrow_mut().fail_open = outcome == 3;
+            let mut before = f.snapshot();
+            if owner == 4 {
+                before.session.as_mut().unwrap().dirty.application = true;
+            }
+            let files = f.files();
+            f.inspect(f.b.clone());
+            assert!(matches!(&f.host.project_ui.pending_dirty, Some(PendingDirtyAction::Open(root)) if root == f.b.root()));
+            assert!(f.host.project_ui.pending_open.is_none());
+            assert!(f.adapter.borrow().calls.is_empty());
+            assert_eq!(f.snapshot(), before);
+            f.no_activation();
+            let dirty_title = localization::text("project.unsaved.title");
+            let s = f.render();
+            s.has(&dirty_title);
+            s.lacks(language.title());
+            if outcome == 0 {
+                f.click(language.cancel(), 0);
+            } else {
+                f.click(&localization::text("project.unsaved.close"), 0);
+                assert!(f.host.project_ui.pending_dirty.is_none());
+                let pending = f.host.project_ui.pending_open.as_ref().expect("decision after dirty approval");
+                assert!(pending.2);
+                assert_eq!(pending.0, f.b);
+                assert_eq!(f.snapshot(), before);
+                f.no_activation();
+                let s = f.render();
+                s.has(language.title());
+                s.has("Project-B");
+                s.has(&f.b.root().to_string_lossy());
+                if outcome == 1 {
+                    f.click(language.cancel(), 0);
+                } else {
+                    f.continue_open(language);
+                }
+            }
+            assert!(f.host.project_ui.pending_dirty.is_none());
+            assert!(f.host.project_ui.pending_open.is_none());
+            assert_eq!(f.files(), files);
+            if outcome == 2 {
+                assert_opened(&f, &f.b, "Project-B", "saved-B");
+            } else {
+                assert_eq!(f.snapshot(), before);
+                assert!(f.events.borrow().is_empty());
+                assert_eq!(f.adapter.borrow().opened.len(), if outcome == 3 { 1 } else { 0 });
+                if outcome == 3 {
+                    assert!(f.host.project_ui.message.is_some());
+                }
+            }
+        }
+    }
+});

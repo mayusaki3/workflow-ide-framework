@@ -565,6 +565,13 @@
 - 既存のController/Adapterテスト、APP-EXIT-UT、SR-UI-03-07を置き換えない。既存verify_save_recoveryのAdapterはCompatible/Consistentを返すため、Application固有の判断には後続の検証用fixtureを必要とする。Windows実機証拠はTempではなく OPEN-UI 専用Backup配下に隔離保全する。
 - 既存設計・製品コード・Localization resource・テストコードは変更しない。テストは全件未実施、HLDocS規約全体の検証は未実施。次工程は本テスト仕様承認後の番号付き自動テストコード作成と修正前RED確認。100%カバレッジ、Root異常通知、アクセス不能、SAVE-RECOVERY残存検証は継続課題。developへのmergeは行わない。
 
+## Open判断画面の自動テストコード先行配置（2027-01-01）
+
+- 利用者のOKによりPR #8 HEAD `f80cd7ea515f7f14a53e048ba6c7aa642c5f1f14` のテスト仕様を基準に、`src/open_decision_ui_tests.rs` にOPEN-UI-UT-01〜22の22番号を配置。lib.rsは `#[cfg(test)]` のmodule宣言だけ追加し、製品処理、公開API、Localization resource、既存テストは変更しない。
+- 候補名・絶対Root（保存世代含む）・8理由・技術詳細・日英・108代表組合せ（正常1／続行可能47／拒否60）、実Controllerによる正規候補のOpen／取消・終了承認抑止・Dirty回帰を番号別に構成。UT-13は独立期待値で全組合せを処理し、該当する失敗番号を集約する。実FrameworkHostのegui描画とpointer操作を観測し、Adapterの確定呼出／Event、旧状態、A/Bのファイル一覧・内容を照合する。
+- テスト専用の子processごとにlocaleと設定領域を隔離する。相対Rootの基準ディレクトリ取得不能はUnixで再現を試みる。Windows同条件は未実施であり、必要に応じて試験可能な内部境界を検討する。実機の証拠・比較基準は既定のBackups配下とし一時テスト領域と区別する。
+- テスト仕様 §7.1を追記。現時点でローカルRust toolchainが利用できないためコンパイル・fmt・clippy・RED確認・coverage未実施。新規テストの実行合否はすべて未確認、Windows実機8番号未実施。次工程はテストコードの実行可能性確認と修正前REDの識別（既存回帰PASSは許容）であり、製品表示の実装はまだ行わない。100%カバレッジ未達、Root異常通知、アクセス不能、SAVE-RECOVERY残存検証を維持。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

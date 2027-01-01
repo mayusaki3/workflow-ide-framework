@@ -13,6 +13,8 @@ pub mod localization;
 pub mod locate_replace;
 pub mod log_viewer;
 pub mod logging;
+#[cfg(test)]
+mod open_decision_ui_tests;
 pub mod probe;
 pub mod project;
 pub mod project_adapter;
