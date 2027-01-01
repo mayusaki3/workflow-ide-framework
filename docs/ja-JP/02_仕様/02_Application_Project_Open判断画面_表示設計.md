@@ -157,6 +157,16 @@ R04〜R06のApplication提供理由は利用者の判断に必要なため通常
 
 将来の製品変更対象は `src/lib.rs` のOpen判断画面の表示処理と既存の日本語・英語Localization resourceに限定する。表示用の内部処理を分離する場合にも公開APIを追加しない。今回の設計反映では製品コード・Localization resource・テストコードを変更しない。設計確認後、番号付きテストケースを作成して承認を得る。単体テストのカバレッジ100%要件、未解決のRoot異常通知、SAVE-RECOVERYの残存検証は維持する。
 
+### 8.1 実装対応（2027-01-01）
+
+承認済み表示設計および先行RED確認後、PR #8 HEAD `9b7a2e4c7d83f5207514d0e61f2fc2eee102d6a0` を基準に実装する。設計上の判定条件・Open確定契約・公開APIは変更しない。
+
+- `src/lib.rs` の既存 `pending_open` から候補context/resultを参照し、private描画関数 `open_decision_target` / `open_decision_reasons` で表示する。理由ごとの独立した開閉状態は `ProjectUiState.open_decision_details` のみに持ち、新規判断時に折りたたみ・スクロール位置を初期化し、続行・取消時は破棄する。永続化しない。
+- `open_decision_absolute_root` は絶対Rootを変更せず、相対Rootは表示用に現在ディレクトリと結合する。絶対パスにならない場合も含め、取得できない場合は「Project Rootの絶対パスを取得できません。 / The absolute Project Root could not be determined.」と元のRootを表示する。基準ディレクトリ取得はprivateの関数引数で分離し、再検査・canonicalize・続行可否の変更を行わない。
+- ウィンドウ幅を画面に合わせて制限し、候補情報・理由・詳細は折り返し可能なスクロール領域へ配置する。Open不可説明および続行／取消はその外側に配置する。詳細は理由単位のボタンと開閉方向表示で切替える。
+- 日英リソースに `project.attention.*` の共通25 keyを追加し、旧汎用メッセージ・旧ボタンkeyは互換性のため残すが判断画面からは使用しない。既存タイトル・キャンセルを再利用する。
+- 先行テストの期待値を維持する。実機サイズ・Theme・文字折り返しと操作到達性、カバレッジおよび未到達条件は実装後検証で確認する。
+
 ## 9. 参照元
 
 - [Application / Project仕様](02_Application_Project.md)

@@ -585,6 +585,12 @@
 - テスト・記録のみの修正commit `18a90f90df75a724d16f46f0a76a43b12990b6ec` の [Step 1 Framework Sample #1393](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53140703568) を確認。fmt job 164557580339、clippy job 164557580625 PASS。Windows/Linux/macOSのbuild成功、各library test 86 PASS・20 RED。UT-17/18以外の20番号が初回と同じ未実装表示で停止し、UT-13の107失敗IDも全件一致。
 - [Open commit coverage verification #33](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53140703508) job 164557580024も86 PASS・20 RED、同一107失敗ID。coverage reportは未出力。テスト仕様 §7.2.1へ反映。静的チェック由来の失敗解消と先行RED再現を完了した。次工程は利用者承認後の製品表示実装。未到達枝条件、Windows実機8番号、100%カバレッジ、Root異常通知、SAVE-RECOVERY残存検証は維持。develop未マージ。
 
+## Open判断画面の製品表示実装（2027-01-01）
+
+- 利用者の承認により、先行RED再現済みのPR #8 HEAD `9b7a2e4c7d83f5207514d0e61f2fc2eee102d6a0` を基準にOPEN-UI-REQ-01〜07の承認済み表示設計を実装。候補context/resultを表示元に、8種類の通常理由と非空Application reason、Framework既定値使用、Open不可、技術詳細を表示。Save ID双方とResource操作ID・6種の種別を展開時に表示し、journal payloadは表示しない。
+- `src/lib.rs` のみでprivate描画処理・Root表示解決・理由別UI開閉状態を実装。新規判断時に詳細とスクロールを初期化、続行／取消時に開閉状態を破棄。候補の実Root、判定結果、`accept_open` / `discard_pending_open` / Dirty / Exitの契約は変更しない。Dialogの本文をスクロール可能とし、不可説明・操作ボタンを外側に配置。日英の既存Localizationに25 keyを追加。旧keyは保存する。
+- 表示設計 §8.1に実装対応を追記。既存テスト（OPEN-UI-UT-01〜22、APP-EXIT-UT等）の期待値・コードは本変更で変更しない。変更対象はUI、Localization、表示設計、WorkLogのみ。ローカルRust toolchainなしのためCIでfmt/clippy/全テスト/coverageを確認する。実装後のGreen、Windows実機8番号、100% coverageは未確定。Root異常通知・SAVE-RECOVERY残存検証は別課題。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

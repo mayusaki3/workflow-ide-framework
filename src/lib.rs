@@ -1226,11 +1226,214 @@ struct ProjectUiState {
         project_open::ProjectOpenResult,
         bool,
     )>,
+    // Transient presentation only; never part of a Project or its inspection.
+    open_decision_details: OpenDecisionDetails,
     pending_dirty: Option<PendingDirtyAction>,
     // Prevent re-entry after the root viewport has been authorized to close.
     exit_authorized: bool,
     show_about: bool,
     project_properties: Option<ProjectPropertiesDialogState>,
+}
+
+/// Per-decision, non-persistent expansion state keyed by reason, not its text.
+#[derive(Default)]
+struct OpenDecisionDetails {
+    invalid_settings: bool,
+    save_id_mismatch: bool,
+    pending_operation: bool,
+    invalid_journal: bool,
+    reset_scroll: bool,
+}
+
+/// Resolve only the display path. An already absolute Root does not require
+/// the current directory. Never canonicalize, inspect, or replace the candidate.
+fn open_decision_absolute_root(
+    root: &std::path::Path,
+    current_dir: impl FnOnce() -> std::io::Result<std::path::PathBuf>,
+) -> Option<std::path::PathBuf> {
+    if root.is_absolute() {
+        return Some(root.to_path_buf());
+    }
+    // In particular, a drive-relative Windows path may remain non-absolute.
+    current_dir()
+        .ok()
+        .map(|base| base.join(root))
+        .filter(|path| path.is_absolute())
+}
+
+/// Present unabridged text with wrapping, including non-localized source values.
+fn open_decision_text(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) {
+    ui.add(egui::Label::new(text).wrap());
+}
+
+/// Draw a localized explanatory label using the same wrapping as source values.
+fn open_decision_label(ui: &mut egui::Ui, key: &str) {
+    open_decision_text(ui, localization::text(key));
+}
+
+/// Draw the inspected Project identity, never the current Project or data generation.
+/// The injected base lookup is a private boundary for testing display failure.
+fn open_decision_target(
+    ui: &mut egui::Ui,
+    context: &project::ProjectContext,
+    result: &project_open::ProjectOpenResult,
+    current_dir: impl FnOnce() -> std::io::Result<std::path::PathBuf>,
+) {
+    open_decision_text(
+        ui,
+        egui::RichText::new(localization::text("project.attention.target")).strong(),
+    );
+    open_decision_text(ui, result.project_file.project.name.as_str());
+    if let Some(path) = open_decision_absolute_root(context.root(), current_dir) {
+        open_decision_text(ui, path.display().to_string());
+    } else {
+        open_decision_label(ui, "project.attention.root_unavailable");
+        open_decision_text(ui, context.root().display().to_string());
+    }
+}
+
+/// Show a reason-specific disclosure control. The stable ID distinguishes
+/// identically translated controls; the bool lives only in the current decision.
+fn open_decision_detail(
+    ui: &mut egui::Ui,
+    id: &'static str,
+    expanded: &mut bool,
+    body: impl FnOnce(&mut egui::Ui),
+) {
+    ui.push_id(id, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(if *expanded { "▼" } else { "▶" });
+            if ui
+                .button(localization::text("project.attention.details"))
+                .clicked()
+            {
+                *expanded = !*expanded;
+            }
+        });
+        if *expanded {
+            ui.indent("body", body);
+        }
+    });
+}
+
+/// Render a labeled source value without interpreting or translating its content.
+fn open_decision_value(ui: &mut egui::Ui, key: &str, value: &str) {
+    open_decision_label(ui, key);
+    open_decision_text(ui, value);
+}
+
+/// All applicable reasons, in specification order. Technical details are optional
+/// disclosures; Application reasons are decision-relevant and always visible.
+fn open_decision_reasons(
+    ui: &mut egui::Ui,
+    result: &project_open::ProjectOpenResult,
+    details: &mut OpenDecisionDetails,
+) {
+    use project_open::{FrameworkSettingsOpen, PendingResourceOperationOpen};
+    use project_resource::{ProjectDataCompatibility, ProjectDataConsistency};
+    use resource_journal::StoredOperationKind;
+
+    match &result.framework_settings {
+        FrameworkSettingsOpen::Loaded(_) => {}
+        FrameworkSettingsOpen::MissingUseDefaults => {
+            open_decision_label(ui, "project.attention.settings_missing");
+        }
+        FrameworkSettingsOpen::InvalidUseDefaults { reason } => {
+            open_decision_label(ui, "project.attention.settings_invalid");
+            if !reason.is_empty() {
+                open_decision_detail(
+                    ui,
+                    "invalid_settings",
+                    &mut details.invalid_settings,
+                    |ui| open_decision_value(ui, "project.attention.detail_reason", reason),
+                );
+            }
+        }
+        FrameworkSettingsOpen::SaveIdMismatch {
+            project_save_id,
+            framework_save_id,
+        } => {
+            open_decision_label(ui, "project.attention.save_id_mismatch");
+            open_decision_detail(
+                ui,
+                "save_id_mismatch",
+                &mut details.save_id_mismatch,
+                |ui| {
+                    open_decision_value(ui, "project.attention.project_save_id", project_save_id);
+                    open_decision_value(
+                        ui,
+                        "project.attention.framework_save_id",
+                        framework_save_id,
+                    );
+                },
+            );
+        }
+    }
+    if !matches!(&result.framework_settings, FrameworkSettingsOpen::Loaded(_)) {
+        open_decision_label(ui, "project.attention.settings_defaults");
+    }
+
+    let compatibility = match &result.application_compatibility {
+        ProjectDataCompatibility::Compatible => None,
+        ProjectDataCompatibility::Converted { reason, .. } => {
+            Some(("project.attention.application_converted", reason))
+        }
+        ProjectDataCompatibility::Incompatible { reason, .. } => {
+            Some(("project.attention.application_incompatible", reason))
+        }
+    };
+    if let Some((key, reason)) = compatibility {
+        open_decision_label(ui, key);
+        if let Some(reason) = reason.as_deref().filter(|value| !value.is_empty()) {
+            open_decision_text(ui, reason);
+        }
+    }
+
+    if let ProjectDataConsistency::Inconsistent { reason, .. } = &result.application_consistency {
+        open_decision_label(ui, "project.attention.application_inconsistent");
+        if let Some(reason) = reason.as_deref().filter(|value| !value.is_empty()) {
+            open_decision_text(ui, reason);
+        }
+    }
+
+    match &result.pending_resource_operation {
+        PendingResourceOperationOpen::None => {}
+        PendingResourceOperationOpen::Pending(journal) => {
+            open_decision_label(ui, "project.attention.operation_pending");
+            open_decision_detail(
+                ui,
+                "pending_operation",
+                &mut details.pending_operation,
+                |ui| {
+                    open_decision_value(ui, "project.attention.operation_id", &journal.operation_id);
+                    let key = match journal.kind {
+                        StoredOperationKind::Import => "project.attention.operation_import",
+                        StoredOperationKind::Export => "project.attention.operation_export",
+                        StoredOperationKind::Rename => "project.attention.operation_rename",
+                        StoredOperationKind::Move => "project.attention.operation_move",
+                        StoredOperationKind::Delete => "project.attention.operation_delete",
+                        StoredOperationKind::Replace => "project.attention.operation_replace",
+                    };
+                    open_decision_value(
+                        ui,
+                        "project.attention.operation_type",
+                        &localization::text(key),
+                    );
+                },
+            );
+        }
+        PendingResourceOperationOpen::Invalid { reason } => {
+            open_decision_label(ui, "project.attention.journal_invalid");
+            if !reason.is_empty() {
+                open_decision_detail(
+                    ui,
+                    "invalid_journal",
+                    &mut details.invalid_journal,
+                    |ui| open_decision_value(ui, "project.attention.detail_reason", reason),
+                );
+            }
+        }
+    }
 }
 
 fn project_save_stamp() -> (String, String) {
@@ -1580,6 +1783,10 @@ impl FrameworkHost {
             ProjectCommandResult::NeedsSaveLocation => self.project_save_as(),
             ProjectCommandResult::NeedsOpenDecision(result) => {
                 if let Some((context, confirmed_dirty)) = open_context {
+                    self.project_ui.open_decision_details = OpenDecisionDetails {
+                        reset_scroll: true,
+                        ..Default::default()
+                    };
                     self.project_ui.pending_open = Some((context, result, confirmed_dirty));
                 }
             }
@@ -3064,22 +3271,47 @@ impl FrameworkHost {
                 });
         }
         if self.project_ui.pending_open.is_some() {
+            // Constrain the scrollable content to the viewport, with the decision
+            // and its buttons outside the scroll area even on a small display.
+            let available = ctx.content_rect().size();
+            let width = (available.x - 32.0).clamp(200.0, 560.0);
+            let body_height = (available.y - 150.0).max(64.0);
             egui::Window::new(localization::text("project.attention.title"))
+                .id(egui::Id::new("project_open_decision"))
                 .collapsible(false)
                 .resizable(false)
+                .default_width(width)
+                .min_width(width)
+                .max_width(width)
                 .show(ctx, |ui| {
-                    ui.label(localization::text("project.attention.message"));
-                    let can_continue = self
+                    let (context, result, _) = self
                         .project_ui
                         .pending_open
                         .as_ref()
-                        .is_some_and(|(_, result, _)| project_open::open_can_continue(result));
-                    ui.horizontal(|ui| {
+                        .expect("pending Open decision");
+                    let can_continue = project_open::open_can_continue(result);
+                    let details = &mut self.project_ui.open_decision_details;
+                    let mut scroll = egui::ScrollArea::vertical()
+                        .max_height(body_height)
+                        .auto_shrink([false, true]);
+                    if std::mem::take(&mut details.reset_scroll) {
+                        scroll = scroll.vertical_scroll_offset(0.0);
+                    }
+                    scroll.show(ui, |ui| {
+                        open_decision_target(ui, context, result, std::env::current_dir);
+                        ui.separator();
+                        open_decision_reasons(ui, result, details);
+                    });
+                    ui.separator();
+                    if !can_continue {
+                        open_decision_label(ui, "project.attention.cannot_open");
+                    }
+                    ui.horizontal_wrapped(|ui| {
                         if ui
                             .add_enabled(
                                 can_continue,
                                 egui::Button::new(localization::text(
-                                    "project.attention.open_recovery",
+                                    "project.attention.continue_open",
                                 )),
                             )
                             .clicked()
@@ -3087,6 +3319,7 @@ impl FrameworkHost {
                             && let Some((context, result, confirmed_dirty)) =
                                 self.project_ui.pending_open.take()
                         {
+                            self.project_ui.open_decision_details = OpenDecisionDetails::default();
                             self.sync_unsaved_notifications();
                             if let (Some(controller), Some(adapter)) = (
                                 self.project_controller.as_mut(),
@@ -3117,6 +3350,7 @@ impl FrameworkHost {
                         }
                         if ui.button(localization::text("common.cancel")).clicked() {
                             self.project_ui.pending_open = None;
+                            self.project_ui.open_decision_details = OpenDecisionDetails::default();
                             if let Some(controller) = self.project_controller.as_mut() {
                                 controller.discard_pending_open();
                             }
