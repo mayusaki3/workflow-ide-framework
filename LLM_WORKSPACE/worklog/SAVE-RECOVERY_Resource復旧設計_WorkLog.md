@@ -822,6 +822,12 @@
 - テスト仕様§5.2.23へ記録。次のR04はIncompatible reason=None/Consistent、続行不可。追加reasonなし、不可説明・無効ボタン実クリック無反応・A維持、取消後状態、実Event・終了コード・全95ファイル照合を採取。固定ビルド/既存R04 profile、検証済みProcess捕捉を使用、証跡分離。
 - 今回文書更新のみ。IT-01 3/3 PASS、IT-02 3/12、R04〜12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02-R04合格・R05不整合続行可試行準備（2027-01-02）
+
+- R04-20270102-224337330ログ・画面2枚を照合、R04-A〜I PASS。単一Int32、ExitCode 0、Incompatible reason=None/Consistent、両PROFILE各1、AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、Lifecycle順序PASS。候補名/Root・定型理由・不可説明・無効続行/取消・不要表示なし、R04-I手動クリック結果Y、取消後A状態/Registry/Panel保持。旧27＋新68ファイル、両ビルド・R04 profile前後一致。R04最終PASS、IT-02 4/12。
+- テスト仕様§5.2.24へ記録。次のR05はCompatible／Inconsistent reasonあり、can_open=true、can_recover=true、handled=false。定型不整合理由と原文reason、続行有効・取消有効、不可説明・既定値説明・復旧操作等なしを確認。続行せず取消、A維持、実Event・終了コード・全95ファイル照合を採取。固定ビルド/既存R05 profile、検証済みProcess捕捉を使用、証跡分離。
+- 今回文書更新のみ。IT-01 3/3 PASS、IT-02 4/12、R05〜12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

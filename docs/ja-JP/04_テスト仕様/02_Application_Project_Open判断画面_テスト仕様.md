@@ -570,6 +570,16 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 - 次はOPEN-UI-IT-02-04（R04）：Incompatible { reason: None, handled: false }／Consistent、続行不可。R04 profile SHA-256 64C4FB9DD725E2C6E369DFA6347A3C4FD4BC96D225EBC514EC9011E8EF5F042A。R03からApplication追加reasonがなくなること、定型理由・不可説明・続行無効・取消有効、候補metadata名/Root、追加理由・空欄ラベル・既定値説明・技術詳細・復旧操作なしを確認する。A→R04判断→無効続行をクリックし無反応/A維持→取消→A維持→通常終了。実操作報告と画面、実Adapter/Event、単一Int32 ExitCode 0、前後全95ファイル・固定ビルド照合を採取。別日時root・子process専用AppData、旧証跡上書きなし。
 - 今回ドキュメント更新・R04手順提示のみ、R04〜12未実施。IT-01 3/3 PASS、IT-02 3/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+### 5.2.24 R04実機合格・R05不整合続行可試行準備（2027-01-02）
+
+利用者提示の R04-20270102-224337330/verification.log と画面2枚（2027-01-02 224443.webp、224509.webp）を照合した。固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、IT02-20270102-155635366。
+
+- R04-A〜I全合格。戻り値1件・System.Int32・ExitCode 0、候補INSPECT_PROFILE=Incompatible { reason: None, handled: false }／CHECK_PROFILE=Consistent、両PROFILE各1。AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、Lifecycle sequence PASS。Registry id_lookup_matches=true・Panel要求対象A。
+- 日本語暗色Themeで候補名Project-B・R04 Root全文、「Application dataに互換性がありません。」「このProjectを開くことはできません。」、続行無効・取消有効を確認。追加reason・不要なラベル・既定値説明・技術詳細・復旧操作なし。無効続行の実クリックで変化なし（R04-I: Disabled Continue manual result: Y）。取消後もProject-A、saved-A、1/1、Fail Open OFF、Registry resource-18f5719eb06825e4-1、resources/registered.txt維持。
+- 試行前後旧27＋新68ファイル（95/95）、固定HEAD・両exe/lock・R04 profile照合一致。OPEN-UI-IT-02-04最終PASS、IT-02 4/12。
+- 次はOPEN-UI-IT-02-05（R05）：Compatible／Inconsistent { reason: Some("IT-02: consistency reason"), can_open: true, can_recover: true, handled: false }。既存R05 profileをCの保全manifestと照合。候補metadata名Project-B、R05 Root全文、定型理由「Application dataに不整合があります。」とApplication原文reason、続行有効・取消有効を確認する。互換性異常理由、Open不可説明、Framework既定値説明、技術詳細、復旧操作を表示しない（can_recover=trueでも復旧操作を追加しない）。A通常Open→候補判断→続行せず取消→A維持→通常終了。実際の続行はIT-06まで行わない。実Adapter/Event・Lifecycle・単一Int32 ExitCode 0、前後全95ファイル・固定ビルド照合、画面証跡を採取。別日時root・子process専用AppData、旧証跡上書きなし。
+- 今回ドキュメント更新・R05手順提示のみ、R05〜12未実施。IT-01 3/3 PASS、IT-02 4/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
