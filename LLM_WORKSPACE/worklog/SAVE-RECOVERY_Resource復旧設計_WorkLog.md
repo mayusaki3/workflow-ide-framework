@@ -689,6 +689,13 @@
 - R04、R05、R06可／不可を理由あり／なしで8試行、R05＋R06同時拒否の理由4組合せを加え計12試行案。全件取消、拒否時は実操作でも続行不可確認。別worktree・別target・ケース別Project・process、注入後基準と実画面・Eventを採取予定。新規fixtureのテスト設計・コード配置・実装・ビルド・実機試行は未実施。利用者承認後に番号付きテスト設計から進める。
 - IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、100% coverage未達は維持。今回はドキュメントのみ、develop未マージ。
 
+## Open判断画面 IT-02 A案確定・検証用Adapter単体テスト設計（2027-01-02）
+
+- 利用者のA案承認を受け、テスト仕様§5.2の既存検証example拡張案を採用、B案は不採用。製品・正式Project仕様・公開API・旧実機証跡を変更しない。基準PR #8 HEAD `f6c6eee8605c500dbebd4b63fc9f09643c3376e8`。
+- §5.2.3にOPEN-UI-PROBE-UT-01〜14を設計。プロフィールなし／明示正常、Converted・Incompatible各6条件、Inconsistent 24条件、IT-02全12プロファイル、strict schema/読取エラー、既存payload検査、候補分離、状態・ファイル保全、既存Open/Saveの回帰を対象とする。
+- 既存ProbeAdapterのpublic traitメソッドを直接呼び出すテストを先行配置する計画。未定義APIによるコンパイル失敗をREDと数えない。追加依存なし、独立短命fixture、明示exampleテスト実行・全OS CI・カバレッジを確認する。既存製品UT/COVは変更しない。全体coverage100%未達・分岐未計測維持。
+- 今回はテスト設計とドキュメント更新のみ。利用者承認後テストコード配置→先行RED/既存回帰確認→example実装の順に進む。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証は未完了、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

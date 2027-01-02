@@ -129,9 +129,9 @@ Open判断待ちの状態観測には、候補context/result/confirmed_dirty、C
 - ソースのHEAD、tracked変更なし、Git/Rust/Cargo版本、`cargo build --example verify_save_recovery --target-dir <隔離target>` の成功、実行ファイルの存在・SHA-256、生成されたCargo.lockのSHA-256を記録する。Cargo.lockは現行リポジトリの管理対象外であるため、旧worktreeのlockを流用しない。実機画面起動・故障注入・保存は本準備には含めない。
 - 旧A/Bの準備前後の全ファイル一致と新しい5コピーとの一致を確認し、利用者ログを受けてからIT-01-R01を開始する。既存検証結果の保全を優先し、元Projectの欠落・差異・実行中の検証Application・作業先衝突は中断条件とする。
 
-### 5.2 IT-02 検証用Application Adapter対応案（承認待ち）
+### 5.2 IT-02 検証用Application Adapter対応（A案承認済み）
 
-IT-01完了後に実施するApplication固有の判断のため、既存の実機検証example `examples/verify_save_recovery.rs` に**検証用の任意プロフィール**を追加する案（A案）を提案する。別exampleを新設し同じ状態観測を重複実装するB案よりも、既存のAdapter・実Event・Payload・Open回数・Registry/Panel観測を再利用できる。公開API、製品検査ロジック、保存形式、Localization、旧検証バイナリは変更しない。A案は利用者承認後に検証用コードのテスト設計→テスト配置→実装へ進む。以下は未実装の検証設計案である。
+IT-01完了後に実施するApplication固有の判断のため、利用者承認により既存の実機検証example `examples/verify_save_recovery.rs` に**検証用の任意プロフィール**を追加するA案を採用する。別exampleを新設し同じ状態観測を重複実装するB案は採用しない。既存のAdapter・実Event・Payload・Open回数・Registry/Panel観測を再利用する。公開API、製品検査ロジック、保存形式、Localization、旧検証バイナリは変更しない。検証用コードのテスト設計（§5.2.3）→テスト配置→実装の順に進む。テストおよび実装は未配置。
 
 #### 5.2.1 検証fixtureと判定の供給
 
@@ -159,7 +159,7 @@ handled = false
 
 互換性kindは compatible／converted／incompatible、整合性kindは consistent／inconsistent。converted/incompatibleにhandled必須、inconsistentにcan_open/can_recover/handled必須とする。reasonは異常kindで任意。両軸が正常なプロフィールも明示的に検証可能とする。fixtureの解析・マッピング・読取専用性・ファイルなし／異常経路を対象とする番号付き単体テストの詳細設計はA案承認後に先行作成する。
 
-#### 5.2.2 IT-02 実機試行番号案
+#### 5.2.2 IT-02 実機試行番号
 
 | 番号（OPEN-UI-IT-02-） | 互換性 | 整合性 | Application reason | 続行 |
 |---|---|---|---|---|
@@ -177,6 +177,41 @@ handled = false
 | 12 | Incompatible | Inconsistent(can_open=false) | 両方なし | 不可 |
 
 合計12独立試行。handled=false、inconsistent時can_recover=trueに固定し、復旧操作が追加されないことを確認する。他flag・空reasonの全組合せは既存UT-12の対象と区別する。reasonは英語等の明確に識別できるApplication独自文言を用い、通常表示で原文のまま表示されることを確認する。各試行でmetadata名Project-B、候補Root、該当する全定型理由・reason、既定値使用説明なし（Framework正常）、技術詳細欄なしを確認する。拒否時はOpen不可文と無効の続行ボタンを実際に操作しても確定されないことを確認する。可能時はボタン有効を確認し、IT-02はすべて取消する（続行成功の試行はIT-06）。全ケースで判断前後A・saved-A・1/1・Registry・状態保持を確認し、追加OPEN_ATTEMPT/OPEN_SUCCESS/Opened/SAVEなし、終了後の全ファイル一致・実Eventログ・画面を記録する。実機12試行は未実施。
+
+#### 5.2.3 検証用Adapter単体テスト設計（OPEN-UI-PROBE-UT、2027-01-02）
+
+A案の承認を受け、fixtureの読み取り・厳密な構文/意味検証・公開enumへの変換・状態保全を実機12試行に先立って検証する。テスト対象はexample専用処理であり、既存OPEN-UI-UT/COV（Framework製品側）を変更・置換しない。
+
+**設計上の具体化**：プロフィールのcaseは非空かつ空白のみではない文字列とする（内容は変換せずログに使用）。serde/tomlによる厳密なスキーマ、kindごとの許容属性、必須flag、reasonのNone/Some("")/Some(非空)の区別を実現する。設定のファイル不存在のみ従来動作とし、解析・検証エラーは `io::ErrorKind::InvalidData`、ファイルの他の読取エラーは元のkindを維持する。エラーには候補Rootまたは設定ファイルのパス・原因が識別可能な情報を含める。read_payloadの既存エラー種別は維持し、プロフィールが正常でもpayload検査を免除しない。個別の検査呼出ごとに候補contextのファイルを読み取り、別候補または以前の検査結果を再使用しない。GUI試行中は外部からプロフィールを書き換えない。公開APIから渡される適切なデータの判断を行うもので、実際の変換・修復処理を行わない。
+
+| 番号（OPEN-UI-PROBE-UT-） | 検証内容 | 合格条件 |
+|---|---|---|
+| 01 | プロフィールなし・正常payload。Aの既存経路 | inspectはCompatible、checkはConsistent。既存の状態・ファイルを保持。 |
+| 02 | 明示的に両軸正常なプロフィール | Compatible/Consistent。必須caseを持つ正常プロフィールも受理。 |
+| 03 | Converted：reason未設定／空文字／非空（日本語・Unicode・改行含む）×handled true/false（6条件） | 戻り値の型・reason Optionと原文・handledが期待値と完全一致。整合性は独立してConsistent。 |
+| 04 | Incompatible：03と同じ6条件 | Incompatibleの各属性と独立整合性が完全一致。 |
+| 05 | Inconsistent：上記3 reason条件×can_open×can_recover×handled各true/false（24条件） | Inconsistentの全属性が完全一致。互換性は独立してCompatible。 |
+| 06 | §5.2.2のIT-02-01〜12を実プロフィールとして供給 | 実Adapterの両検査結果、各reason、全flagsが独立した期待値と一致。二重異常でも片方を失わない。 |
+| 07 | 必須case欠落／空文字／空白のみ／非文字列、必須tableの各欠落、未知top属性 | 各条件で両メソッドがInvalidData（候補パス・解析/検証原因を識別可能）。正常へfallbackしない。 |
+| 08 | 互換性・整合性それぞれの未知kind、kind欠落/型異常、未知属性、正常kindに異常用属性、異常kindで必須flagsの各欠落/誤型、reasonの型異常、重複key | 各軸を個別に異常化し両メソッドがエラー。未知属性や不正値を無視せず、片方の異常を隠さない。実際のエラー種別はInvalidData。 |
+| 09 | 不正TOML、非UTF-8のプロフィール、プロフィール名がディレクトリでNotFound以外の読取エラー | 両メソッドがエラー。解析/UTF-8はInvalidData、ディレクトリ等の読取失敗は元のio kindの保持（OS固有kindに固定しない）。不存在のみ正常fallback。 |
+| 10 | payload欠落、空、空白のみ、不正UTF-8、ディレクトリ。プロフィールなし／正常有り | 両メソッドが既存read_payload経路のエラー。プロフィールで読み取り要件を迂回しない。 |
+| 11 | 同一AdapterでA→B1→B2→Aを順に検査し、別試行で同一候補プロフィールを検査間にテスト側から差替え | 実際の各候補contextの値が返り、他候補/旧検査のキャッシュが混入しない。 |
+| 12 | UT-01〜11の正常・異常検査前後で状態・ファイルを比較 | active payload、root、fail_open、open_attempts/successes、registry_request、status snapshotが不変。A/Bの全相対パス・ファイルバイト・意図的な欠落が一致。検査中にOpen、Save、変換・修復を行わない。製品Controller/Dirty/Eventは既存UTおよび実機で別に観測する。 |
+| 13 | 既存open_project_dataの成功、fail_open有効時の失敗、payload読取失敗。プロフィールなし／続行可能プロフィールを使用 | 従来の成功時のみpayload確定、attempt/successカウンタ・statusの更新、失敗時payload保持、ファイル不変。Controllerの可否判定を迂回した拒否試行の根拠にしない。 |
+| 14 | 既存save_project_dataおよびsave_project_data_asの明示呼出（プロフィールなし／あり） | application/payload.txtのみが従来どおり書き込まれ、戻り値data_versionは従来値None、プロフィール・他ファイル不変。検査自身がSaveを発行していないことは12で別に検証。 |
+
+14番号を識別可能な独立testとする。表中の条件組合せには番号＋subcase IDを付け、表の複数条件は全条件を実行して個別結果を集約する。UT-07/08では各属性についての個別異常と、正常kindに対応しない属性を個別に再現し、未知kindや片方だけのエラーで正常結果を返す実装を検出する。UT-12は他ケース共通の状態・バイト比較に加え、正常／異常プロフィールを含む独立の代表試行を持つ。
+
+**テスト配置と先行RED**：
+
+- `examples/verify_save_recovery.rs` の末尾に `#[cfg(test)]` のテストmodule宣言を追加し、`examples/verify_save_recovery/open_decision_probe_tests.rs` に14番号のテストを配置する案。exampleから参照するprivateな `ProbeAdapter` と既存public traitのinspect/check/open/saveを実際に呼び出し、独立したTOML文字列とenum期待値を与える。テストは新設予定の解析APIをまだ呼ばず、実装の未定義symbol・コンパイル失敗をREDと扱わない。追加依存は不要。
+- 実GUIを起動しない。既存 `ProjectContext::new`、`StatusHandle::new` とregister/snapshotで実Adapterの独立状態を構成する。合成fixtureは各テスト固有の短命ディレクトリだけに用意、元Project・実機証跡にはアクセスしない。UT-12のファイル比較は暗号ハッシュの代用ではなく短命fixtureの実バイト一致を直接確認する。実機ログおよび実機バックアップは共通Backup rootを維持。
+- テスト作成後、現行exampleがプロフィールを認識しないため判定値・エラー期待値の不一致を確認する。従来の動作に対する合格は許容。期待値不一致とfixture不成立、コンパイル/環境エラーを分離する。新設処理の未実行枝は実装の詳細確定後に補完番号を追加する。
+- 明示的な実行コマンドは `cargo test --example verify_save_recovery -- --nocapture`。既存全ターゲットの実行結果と合わせて3 OS、fmt/Clippyを確認する。追加したexample側処理の全関数・実行可能行・分岐について測定可能な実行結果を確認し、100%要求を維持する。coverage計測がexampleテストを実行・集計していることをログ・reportで確認（含まれない場合はexample明示実行で補う）。ライブラリ全体の100%未達・branch/MC/DC未計測と区別し、未計測を合格扱いしない。
+- case・root・実返却値の追加ログはIT-02-01〜12の実ログで確認する。行・分岐の未網羅を残す場合は追加番号と理由を記録し、テスト要求を緩和しない。
+
+今回はテスト設計の記録までとし、利用者承認後にテストコードだけを配置する。製品・exampleの実装変更と実機ビルドは先行テスト確認後の工程。
 
 ## 6. 要件対応（Traceability）
 
