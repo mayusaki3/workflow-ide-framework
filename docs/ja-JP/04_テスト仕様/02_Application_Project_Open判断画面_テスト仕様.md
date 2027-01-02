@@ -237,6 +237,25 @@ A案の承認を受け、fixtureの読み取り・厳密な構文/意味検証�
 
 作業環境にはRust toolchainがない。14個の `#[test]` 宣言とテスト範囲を静的に照合し、別のTOML解析器（Python tomllib）で正常reason/flag 36条件とIT-02の12プロフィールの構文を確認した。Rustコンパイル、fmt、Clippy、RED/GREEN、coverageは未確認。133 subcaseは配置数であり合格数ではない。次工程でCI結果を確認し、exampleテストが実際に実行されたかをログで照合する。必要時は明示exampleテスト実行を追加する。製品/検証用Adapterの実装は先行RED確認・利用者承認後。実機IT-02〜08、全体100%達成は未完了、develop未マージ。
 
+#### 5.2.5 検証用Adapter先行RED確認・整形（2027-01-02）
+
+対象コミット `da3a5000d0d0ee1feee0f435deb89d0dfed2dd8b`。[Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53244731373)、[Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53244731387) の実ジョブログを比較した。
+
+| 環境（job ID） | 既存テスト | PROBE-UT PASS | PROBE-UT RED |
+|---|---:|---:|---:|
+| Windows (164887958709) | 407/407 | 5/14 | 9/14 |
+| Linux (164887958764) | 407/407 | 5/14 | 9/14 |
+| macOS (164887958608) | 407/407 | 5/14 | 9/14 |
+| coverage (164887958330) | 407/407 | 5/14 | 9/14 |
+
+既存library 113、その他294、各環境の総実行421件（412 PASS/9 RED）。実exampleテストが `--all-targets` で実行されることをログから確認。PROBE-UT-01、02、10、13、14はPASS（既存正常/エラー・Open/Save回帰）。03、04、05、06、07、08、09、11、12はRED。
+
+4ログで不合格subcase IDの集合109件が完全一致した。合格subcaseは24件（合格5番号の22条件、UT-12の正常2条件）。不合格内訳は03=6、04=6、05=24、06=12、07=8、08=46、09=3、11=2、12=2。全133条件の実行をテスト別集約結果から確認した。失敗は未実装プロフィールのため期待する異常型・エラーに対してCompatible/Consistentが返ることによる期待値不一致。状態・バイト比較の不一致、fixture構築失敗、コンパイルエラーをREDとして数えていない。9番号のpanicはsubcase結果集約assertによる。
+
+Clippy (164887958320) PASS。fmt (164887958795) は新規テストコードのみ23 hunkの差分でFAIL。実ジョブログのrustfmt差分を当該Blob `58e144900c4dcbb4519cc056c3ccfcdb82249279` の全hunkの修正前行と照合した上でそのまま適用（整形・末尾comma・match armのblock化のみ）。テスト条件、期待値、テスト番号、既存Adapter実装、製品コードは変更しない。整形後再CIの確認は未実施。
+
+coverage jobは9 REDにより計測ステップで停止し、report生成・upload未実施。全体100%未達とbranch未計測を維持。整形後CIでfmt/Clippyと同じRED・既存407件PASSを確認し、利用者承認後にexample Adapterを実装する。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証は未完了、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |

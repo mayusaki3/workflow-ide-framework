@@ -151,7 +151,10 @@ fn create_project(root: &Path, name: &str, payload: &str) -> ProjectContext {
     }
     for (path, bytes) in [
         (context.project_file_path(), b"metadata-sentinel".as_slice()),
-        (context.framework_settings_path(), b"framework-sentinel".as_slice()),
+        (
+            context.framework_settings_path(),
+            b"framework-sentinel".as_slice(),
+        ),
         (
             context.resource_root().join(REGISTERED),
             b"resource-sentinel".as_slice(),
@@ -206,7 +209,10 @@ fn manifest(root: &Path) -> Manifest {
                 result.insert(relative, Entry::Directory);
                 visit(root, &path, result);
             } else if kind.is_file() {
-                result.insert(relative, Entry::File(fs::read(path).expect("fixture bytes")));
+                result.insert(
+                    relative,
+                    Entry::File(fs::read(path).expect("fixture bytes")),
+                );
             } else {
                 panic!("unexpected fixture file type: {path:?}");
             }
@@ -337,12 +343,7 @@ fn assert_error<T: Debug>(
     }
 }
 
-fn assert_profile_error(
-    checks: &mut Checks,
-    fixture: &Fixture,
-    kind: io::ErrorKind,
-    cause: &str,
-) {
+fn assert_profile_error(checks: &mut Checks, fixture: &Fixture, kind: io::ErrorKind, cause: &str) {
     let mut adapter = fixture.adapter();
     let (c, s) = inspect_pair(checks, fixture, &mut adapter, &fixture.b);
     let details = Some((&fixture.b, cause));
@@ -413,7 +414,11 @@ fn open_ui_probe_ut_02_explicit_normal() {
 
 /// UT-03/04: each compatibility variant with all reason/handled combinations.
 fn compatibility_cases(suite: &mut Suite, converted: bool) {
-    let kind = if converted { "converted" } else { "incompatible" };
+    let kind = if converted {
+        "converted"
+    } else {
+        "incompatible"
+    };
     for reason in &REASONS {
         for handled in [false, true] {
             let id = format!("{}-handled-{handled}", reason.id);
@@ -539,17 +544,73 @@ fn open_ui_probe_ut_06_it02_profiles() {
     let mut suite = Suite::new("OPEN-UI-PROBE-UT-06");
     for (number, c_kind, c_table, c_reason, s_kind, s_table, s_reason) in [
         (1, "converted", C_CONVERTED, true, "consistent", S_OK, false),
-        (2, "converted", C_CONVERTED, false, "consistent", S_OK, false),
-        (3, "incompatible", C_INCOMPATIBLE, true, "consistent", S_OK, false),
-        (4, "incompatible", C_INCOMPATIBLE, false, "consistent", S_OK, false),
+        (
+            2,
+            "converted",
+            C_CONVERTED,
+            false,
+            "consistent",
+            S_OK,
+            false,
+        ),
+        (
+            3,
+            "incompatible",
+            C_INCOMPATIBLE,
+            true,
+            "consistent",
+            S_OK,
+            false,
+        ),
+        (
+            4,
+            "incompatible",
+            C_INCOMPATIBLE,
+            false,
+            "consistent",
+            S_OK,
+            false,
+        ),
         (5, "compatible", C_OK, false, "open", S_OPEN, true),
         (6, "compatible", C_OK, false, "open", S_OPEN, false),
         (7, "compatible", C_OK, false, "denied", S_DENIED, true),
         (8, "compatible", C_OK, false, "denied", S_DENIED, false),
-        (9, "incompatible", C_INCOMPATIBLE, true, "denied", S_DENIED, true),
-        (10, "incompatible", C_INCOMPATIBLE, true, "denied", S_DENIED, false),
-        (11, "incompatible", C_INCOMPATIBLE, false, "denied", S_DENIED, true),
-        (12, "incompatible", C_INCOMPATIBLE, false, "denied", S_DENIED, false),
+        (
+            9,
+            "incompatible",
+            C_INCOMPATIBLE,
+            true,
+            "denied",
+            S_DENIED,
+            true,
+        ),
+        (
+            10,
+            "incompatible",
+            C_INCOMPATIBLE,
+            true,
+            "denied",
+            S_DENIED,
+            false,
+        ),
+        (
+            11,
+            "incompatible",
+            C_INCOMPATIBLE,
+            false,
+            "denied",
+            S_DENIED,
+            true,
+        ),
+        (
+            12,
+            "incompatible",
+            C_INCOMPATIBLE,
+            false,
+            "denied",
+            S_DENIED,
+            false,
+        ),
     ] {
         let id = format!("IT-02-{number:02}");
         suite.case(&id, |checks| {
@@ -597,10 +658,34 @@ fn open_ui_probe_ut_07_required_profile_fields() {
         ("case-empty", "case = \"\"\n", C_OK, S_OK, "case"),
         ("case-whitespace", "case = \" \\t \"\n", C_OK, S_OK, "case"),
         ("case-type", "case = 9\n", C_OK, S_OK, "case"),
-        ("compatibility-missing", "case = \"x\"\n", "", S_OK, "compatibility"),
-        ("consistency-missing", "case = \"x\"\n", C_OK, "", "consistency"),
-        ("unknown-top", "case = \"x\"\nextra_top = true\n", C_OK, S_OK, "extra_top"),
-        ("duplicate-case", "case = \"x\"\ncase = \"y\"\n", C_OK, S_OK, "case"),
+        (
+            "compatibility-missing",
+            "case = \"x\"\n",
+            "",
+            S_OK,
+            "compatibility",
+        ),
+        (
+            "consistency-missing",
+            "case = \"x\"\n",
+            C_OK,
+            "",
+            "consistency",
+        ),
+        (
+            "unknown-top",
+            "case = \"x\"\nextra_top = true\n",
+            C_OK,
+            S_OK,
+            "extra_top",
+        ),
+        (
+            "duplicate-case",
+            "case = \"x\"\ncase = \"y\"\n",
+            C_OK,
+            S_OK,
+            "case",
+        ),
     ] {
         invalid_profile(
             &mut suite,
@@ -615,10 +700,7 @@ fn open_ui_probe_ut_07_required_profile_fields() {
 #[test]
 fn open_ui_probe_ut_08_strict_schema() {
     let mut suite = Suite::new("OPEN-UI-PROBE-UT-08");
-    for (axis, normal, other) in [
-        ("compatibility", C_OK, S_OK),
-        ("consistency", S_OK, C_OK),
-    ] {
+    for (axis, normal, other) in [("compatibility", C_OK, S_OK), ("consistency", S_OK, C_OK)] {
         let mut invalid_axis = |id: &str, table: &str, cause: &str| {
             let name = format!("{axis}-{id}");
             let text = if axis == "compatibility" {
@@ -628,11 +710,23 @@ fn open_ui_probe_ut_08_strict_schema() {
             };
             invalid_profile(&mut suite, &name, &text, cause);
         };
-        invalid_axis("unknown-kind", &format!("[{axis}]\nkind = \"unknown_kind\"\n"), "unknown_kind");
+        invalid_axis(
+            "unknown-kind",
+            &format!("[{axis}]\nkind = \"unknown_kind\"\n"),
+            "unknown_kind",
+        );
         invalid_axis("kind-missing", &format!("[{axis}]\n"), "kind");
         invalid_axis("kind-type", &format!("[{axis}]\nkind = 1\n"), "kind");
-        invalid_axis("unknown-attribute", &format!("{normal}extra_axis = true\n"), "extra_axis");
-        invalid_axis("duplicate-kind", &format!("{normal}kind = \"duplicate\"\n"), "kind");
+        invalid_axis(
+            "unknown-attribute",
+            &format!("{normal}extra_axis = true\n"),
+            "extra_axis",
+        );
+        invalid_axis(
+            "duplicate-kind",
+            &format!("{normal}kind = \"duplicate\"\n"),
+            "kind",
+        );
         for (attribute, value) in [
             ("reason", "\"not allowed\""),
             ("handled", "true"),
@@ -647,19 +741,44 @@ fn open_ui_probe_ut_08_strict_schema() {
         }
     }
 
-    for (kind, normal) in [
-        ("converted", C_CONVERTED),
-        ("incompatible", C_INCOMPATIBLE),
-    ] {
+    for (kind, normal) in [("converted", C_CONVERTED), ("incompatible", C_INCOMPATIBLE)] {
         for (id, table, cause) in [
-            ("handled-missing", normal.replace("handled = false\n", ""), "handled"),
-            ("handled-type", normal.replace("handled = false", "handled = \"false\""), "handled"),
+            (
+                "handled-missing",
+                normal.replace("handled = false\n", ""),
+                "handled",
+            ),
+            (
+                "handled-type",
+                normal.replace("handled = false", "handled = \"false\""),
+                "handled",
+            ),
             ("reason-type", format!("{normal}reason = 1\n"), "reason"),
-            ("unknown-attribute", format!("{normal}extra_variant = true\n"), "extra_variant"),
-            ("extra-can-open", format!("{normal}can_open = true\n"), "can_open"),
-            ("extra-can-recover", format!("{normal}can_recover = true\n"), "can_recover"),
-            ("duplicate-handled", format!("{normal}handled = true\n"), "handled"),
-            ("duplicate-reason", format!("{normal}reason = \"a\"\nreason = \"b\"\n"), "reason"),
+            (
+                "unknown-attribute",
+                format!("{normal}extra_variant = true\n"),
+                "extra_variant",
+            ),
+            (
+                "extra-can-open",
+                format!("{normal}can_open = true\n"),
+                "can_open",
+            ),
+            (
+                "extra-can-recover",
+                format!("{normal}can_recover = true\n"),
+                "can_recover",
+            ),
+            (
+                "duplicate-handled",
+                format!("{normal}handled = true\n"),
+                "handled",
+            ),
+            (
+                "duplicate-reason",
+                format!("{normal}reason = \"a\"\nreason = \"b\"\n"),
+                "reason",
+            ),
         ] {
             let name = format!("{kind}-{id}");
             invalid_profile(&mut suite, &name, &profile(&name, &table, S_OK), cause);
@@ -681,18 +800,21 @@ fn open_ui_probe_ut_08_strict_schema() {
             ("duplicate", duplicate),
         ] {
             let name = format!("inconsistent-{attribute}-{id}");
-            invalid_profile(
-                &mut suite,
-                &name,
-                &profile(&name, C_OK, &table),
-                attribute,
-            );
+            invalid_profile(&mut suite, &name, &profile(&name, C_OK, &table), attribute);
         }
     }
     for (id, additional, cause) in [
         ("reason-type", "reason = 1\n", "reason"),
-        ("unknown-attribute", "extra_variant = true\n", "extra_variant"),
-        ("duplicate-reason", "reason = \"a\"\nreason = \"b\"\n", "reason"),
+        (
+            "unknown-attribute",
+            "extra_variant = true\n",
+            "extra_variant",
+        ),
+        (
+            "duplicate-reason",
+            "reason = \"a\"\nreason = \"b\"\n",
+            "reason",
+        ),
     ] {
         let name = format!("inconsistent-{id}");
         invalid_profile(
@@ -732,7 +854,13 @@ fn open_ui_probe_ut_09_profile_read_errors() {
 fn open_ui_probe_ut_10_payload_errors() {
     let mut suite = Suite::new("OPEN-UI-PROBE-UT-10");
     for use_profile in [false, true] {
-        for invalid in ["missing", "empty", "whitespace", "invalid-utf8", "directory"] {
+        for invalid in [
+            "missing",
+            "empty",
+            "whitespace",
+            "invalid-utf8",
+            "directory",
+        ] {
             suite.case(&format!("profile-{use_profile}-{invalid}"), |checks| {
                 let fixture = Fixture::new();
                 if use_profile {
@@ -776,10 +904,26 @@ fn open_ui_probe_ut_11_candidate_isolation() {
         put_profile(&b2, &profile("B2", C_OK, S_DENIED));
         let mut adapter = fixture.adapter();
         for (context, c, s) in [
-            (&fixture.a, ProjectDataCompatibility::Compatible, ProjectDataConsistency::Consistent),
-            (&fixture.b, it02_compatibility("converted", false), ProjectDataConsistency::Consistent),
-            (&b2, ProjectDataCompatibility::Compatible, it02_consistency("denied", false)),
-            (&fixture.a, ProjectDataCompatibility::Compatible, ProjectDataConsistency::Consistent),
+            (
+                &fixture.a,
+                ProjectDataCompatibility::Compatible,
+                ProjectDataConsistency::Consistent,
+            ),
+            (
+                &fixture.b,
+                it02_compatibility("converted", false),
+                ProjectDataConsistency::Consistent,
+            ),
+            (
+                &b2,
+                ProjectDataCompatibility::Compatible,
+                it02_consistency("denied", false),
+            ),
+            (
+                &fixture.a,
+                ProjectDataCompatibility::Compatible,
+                ProjectDataConsistency::Consistent,
+            ),
         ] {
             assert_valid(checks, &fixture, &mut adapter, context, c, s);
         }
@@ -791,7 +935,12 @@ fn open_ui_probe_ut_11_candidate_isolation() {
         let before_state = snapshot(&adapter);
         let before_files = manifest(&fixture.root);
         let first = adapter.inspect_project_data(&fixture.b, None);
-        assert_value(checks, "first compatibility", first, it02_compatibility("converted", false));
+        assert_value(
+            checks,
+            "first compatibility",
+            first,
+            it02_compatibility("converted", false),
+        );
         checks.equal("first state", &snapshot(&adapter), &before_state);
         checks.equal("first files", &manifest(&fixture.root), &before_files);
 
@@ -800,17 +949,30 @@ fn open_ui_probe_ut_11_candidate_isolation() {
         put_profile(&fixture.b, &profile("second", C_INCOMPATIBLE, S_DENIED));
         let changed_files = manifest(&fixture.root);
         let second = adapter.check_project_consistency(&fixture.b);
-        assert_value(checks, "second consistency", second, it02_consistency("denied", false));
+        assert_value(
+            checks,
+            "second consistency",
+            second,
+            it02_consistency("denied", false),
+        );
         checks.equal("second state", &snapshot(&adapter), &before_state);
         checks.equal("second files", &manifest(&fixture.root), &changed_files);
         assert_valid(
-            checks, &fixture, &mut adapter, &fixture.b,
-            it02_compatibility("incompatible", false), it02_consistency("denied", false),
+            checks,
+            &fixture,
+            &mut adapter,
+            &fixture.b,
+            it02_compatibility("incompatible", false),
+            it02_consistency("denied", false),
         );
         fs::remove_file(profile_path(&fixture.b)).expect("remove test profile");
         assert_valid(
-            checks, &fixture, &mut adapter, &fixture.b,
-            ProjectDataCompatibility::Compatible, ProjectDataConsistency::Consistent,
+            checks,
+            &fixture,
+            &mut adapter,
+            &fixture.b,
+            ProjectDataCompatibility::Compatible,
+            ProjectDataConsistency::Consistent,
         );
     });
     suite.finish();
@@ -822,7 +984,10 @@ fn open_ui_probe_ut_12_inspection_preservation() {
     for (id, contents) in [
         ("missing", None),
         ("normal", Some(profile("normal", C_OK, S_OK))),
-        ("combined", Some(profile("combined", C_INCOMPATIBLE, S_DENIED))),
+        (
+            "combined",
+            Some(profile("combined", C_INCOMPATIBLE, S_DENIED)),
+        ),
         ("invalid", Some("invalid [".into())),
     ] {
         suite.case(id, |checks| {
@@ -842,16 +1007,38 @@ fn open_ui_probe_ut_12_inspection_preservation() {
             let (c, s) = inspect_pair(checks, &fixture, &mut adapter, &fixture.b);
             match id {
                 "combined" => {
-                    assert_value(checks, "compatibility", c, it02_compatibility("incompatible", false));
+                    assert_value(
+                        checks,
+                        "compatibility",
+                        c,
+                        it02_compatibility("incompatible", false),
+                    );
                     assert_value(checks, "consistency", s, it02_consistency("denied", false));
                 }
                 "invalid" => {
                     let details = Some((&fixture.b, "toml"));
-                    assert_error(checks, "inspect error", c, io::ErrorKind::InvalidData, details);
-                    assert_error(checks, "check error", s, io::ErrorKind::InvalidData, details);
+                    assert_error(
+                        checks,
+                        "inspect error",
+                        c,
+                        io::ErrorKind::InvalidData,
+                        details,
+                    );
+                    assert_error(
+                        checks,
+                        "check error",
+                        s,
+                        io::ErrorKind::InvalidData,
+                        details,
+                    );
                 }
                 _ => {
-                    assert_value(checks, "compatibility", c, ProjectDataCompatibility::Compatible);
+                    assert_value(
+                        checks,
+                        "compatibility",
+                        c,
+                        ProjectDataCompatibility::Compatible,
+                    );
                     assert_value(checks, "consistency", s, ProjectDataConsistency::Consistent);
                 }
             }
@@ -904,10 +1091,16 @@ fn open_ui_probe_ut_13_activation_regression() {
                 let result = adapter.open_project_data(&fixture.b, &fixture.b, None);
                 match mode {
                     "success" => assert_value(checks, "activation", result, ()),
-                    "fail-open" => assert_error(checks, "activation", result, io::ErrorKind::Other, None),
+                    "fail-open" => {
+                        assert_error(checks, "activation", result, io::ErrorKind::Other, None)
+                    }
                     _ => assert_error(checks, "activation", result, io::ErrorKind::NotFound, None),
                 }
-                checks.equal("activation state", &snapshot(&adapter), &expected_activation(before, mode == "success"));
+                checks.equal(
+                    "activation state",
+                    &snapshot(&adapter),
+                    &expected_activation(before, mode == "success"),
+                );
                 checks.equal("activation files", &manifest(&fixture.root), &files);
             });
         }
@@ -920,32 +1113,37 @@ fn open_ui_probe_ut_14_save_regression() {
     let mut suite = Suite::new("OPEN-UI-PROBE-UT-14");
     for use_profile in [false, true] {
         for save_as in [false, true] {
-            suite.case(&format!("profile-{use_profile}-save-as-{save_as}"), |checks| {
-                let fixture = Fixture::new();
-                if use_profile {
-                    put_profile(&fixture.a, &profile("source", C_OK, S_OK));
-                    put_profile(&fixture.b, &profile("destination", C_CONVERTED, S_OK));
-                }
-                let mut adapter = fixture.adapter();
-                let before = snapshot(&adapter);
-                let mut expected = manifest(&fixture.root);
-                let relative = payload_path(&fixture.b)
-                    .strip_prefix(&fixture.root)
-                    .expect("test destination")
-                    .to_path_buf();
-                expected.insert(relative, Entry::File(before.payload.as_bytes().to_vec()));
-                let result = if save_as {
-                    adapter.save_project_data_as(Some(&fixture.a), &fixture.b, "test-save")
-                } else {
-                    adapter.save_project_data(&fixture.b, "test-save")
-                };
-                match result {
-                    Ok(value) => checks.equal("data_version", &value.data_version, &None),
-                    Err(error) => checks.failures.push(format!("unexpected save error: {error:?}")),
-                }
-                checks.equal("save state", &snapshot(&adapter), &before);
-                checks.equal("save files", &manifest(&fixture.root), &expected);
-            });
+            suite.case(
+                &format!("profile-{use_profile}-save-as-{save_as}"),
+                |checks| {
+                    let fixture = Fixture::new();
+                    if use_profile {
+                        put_profile(&fixture.a, &profile("source", C_OK, S_OK));
+                        put_profile(&fixture.b, &profile("destination", C_CONVERTED, S_OK));
+                    }
+                    let mut adapter = fixture.adapter();
+                    let before = snapshot(&adapter);
+                    let mut expected = manifest(&fixture.root);
+                    let relative = payload_path(&fixture.b)
+                        .strip_prefix(&fixture.root)
+                        .expect("test destination")
+                        .to_path_buf();
+                    expected.insert(relative, Entry::File(before.payload.as_bytes().to_vec()));
+                    let result = if save_as {
+                        adapter.save_project_data_as(Some(&fixture.a), &fixture.b, "test-save")
+                    } else {
+                        adapter.save_project_data(&fixture.b, "test-save")
+                    };
+                    match result {
+                        Ok(value) => checks.equal("data_version", &value.data_version, &None),
+                        Err(error) => checks
+                            .failures
+                            .push(format!("unexpected save error: {error:?}")),
+                    }
+                    checks.equal("save state", &snapshot(&adapter), &before);
+                    checks.equal("save files", &manifest(&fixture.root), &expected);
+                },
+            );
         }
     }
     suite.finish();

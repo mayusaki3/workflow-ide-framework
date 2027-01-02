@@ -703,6 +703,12 @@
 - 作業環境のRust toolchain未導入。正常36＋IT-02 12プロフィールのTOML構文を別解析器で確認したが、Rust実行/fmt/Clippy/RED/coverage未確認。テスト仕様§5.2.4へ配置を記録。次工程は実CIで先行REDと既存回帰を確認し、利用者承認後にexample Adapterを実装する。
 - IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、100% coverage未達・branch未計測を維持。develop未マージ。
 
+## Open判断画面 IT-02 検証用Adapter先行RED確認・整形（2027-01-02）
+
+- `da3a5000d0d0ee1feee0f435deb89d0dfed2dd8b` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53244731373) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53244731387) のWindows/Linux/macOS/coverage全4ログを照合。各既存407/407 PASS（library 113、その他294）、追加PROBE-UTは5 PASS/9 RED、総421テスト。133 subcaseは24 PASS/109 RED、不合格IDの集合が全4ログで一致。03〜09、11/12が未実装profileの判定値/エラー期待不一致、01/02/10/13/14 PASS。fixture構築・状態/ファイル比較の失敗やコンパイルエラーなし。
+- Clippy PASS、fmtは新規テストのみ23 hunk FAIL。実CIのrustfmt差分の全hunkを元ソースと照合し適用。テスト条件・期待値・番号、製品コード・example Adapter実装不変。テスト仕様§5.2.5へ記録。整形後再CI待ち、coverage report未生成。100%未達・分岐未計測維持。
+- 次工程は整形後のRED再現確認と利用者承認後の検証用Adapter実装。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
