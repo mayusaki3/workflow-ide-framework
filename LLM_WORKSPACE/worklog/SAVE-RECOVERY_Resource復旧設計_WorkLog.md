@@ -764,6 +764,13 @@
 - 最初のAでは旧SR-UI-03-EXITのA/Bとbaseline-A/B.csv、IT-01の正常A/B、全projects 19ファイル、旧HEAD/実行ファイル/Cargo.lockを読取照合し、日時付き新規IT02 rootへmanifestとtranscriptを保全。旧証跡・元Projectは変更しない。欠落・差異・実行中・衝突で中断。Aの利用者ログ確認後B、Cへ移行する。
 - 今回は文書・実施手順のみ。実機準備・12試行未実施、IT-01 3/3 PASS維持、Adapterの計測4指標100%合格・全体100%未達/MC/DC未計測。製品・example・テスト・CI設定変更なし、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、develop未マージ。
 
+## Open判断画面 IT-02-00-A合格・B独立ビルド準備（2027-01-02）
+
+- 利用者提示の preparation-A.log に基づきAをPASS。検証root D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\OPEN-UI\IT02-20270102-155635366。製品・検証example基準4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、PR #8 HEAD 02bea62780ac5217aa866991dc44a81f34d3873a（基準から文書2件のみ）。Git 2.51.0.windows.1、rustc/cargo 1.95.0、Windows MSVC、LLVM 22.1.2。
+- IT-01のHEAD・exe/lock SHA-256、旧A/B各4ファイルとIT-01の正常A/Bコピーの一致、IT-01全projects 19ファイルの現況inventoryを確認。テスト仕様§5.2.15に結果・証跡・後続比較基準を記録。
+- 次のBは固定commitの独立detached worktree、別target/appdata、新規lock生成後のlocked build、成果物hashと旧証跡再照合。Gitの共有object store/worktree管理情報を除き旧source/target/lock/Projectへ書き込まない。GUI起動・profile注入・CはB合格確認まで実施しない。
+- 今回は文書更新とB手順提示のみ。IT-01 3/3 PASS、IT-02のB/Cと12試行、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

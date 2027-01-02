@@ -475,6 +475,16 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 
 新規実機準備・全12試行は未実施。ユーザー実機のAのログ（多重実行時は新日時root、上書き禁止）を受領後にBへ移行する。今回は文書と実機実施手順の提示まで。製品・example・既存テスト、CI設定、develop、旧実機証跡変更なし。IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了。
 
+#### 5.2.15 IT-02-00-A合格・独立ビルド準備（2027-01-02）
+
+利用者提示の preparation-A.log を確認し、OPEN-UI-IT-02-00-AをPASSと判定する。検証rootは D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\OPEN-UI\IT02-20270102-155635366。実機基準はCI合格commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e。PR #8 HEAD 02bea62780ac5217aa866991dc44a81f34d3873a はこのcommitから文書2件のみの差分（GitHub compare）。
+
+- Git 2.51.0.windows.1、rustc 1.95.0（59807616e1fa2540724bfbac14d7976d7e4a3860、host x86_64-pc-windows-msvc、LLVM 22.1.2）、cargo 1.95.0（f2d3ce0bd）。
+- IT-01 HEAD 2d2242a06846dbc198cf01dbbeb12184dea587bc、実行ファイルSHA-256 0A1C5BB3325492FA88C02D3771688CF420FB7631B06F4235DC8619BBF51FC2DA、Cargo.lock SHA-256 5706895CDFE367D42E3E6D43E159757E6F73B7C52BA4781467DC9B2CA4B2159C を照合し、一致。
+- 元SR-UI-03-EXITのProject-A/B各4ファイル（計8）を旧baseline-A/B.csv（Algorithm,Hash,Path）と照合し、IT-01正常A/Bの各4ファイルとも一致。IT-01 projects全5件19ファイルの現況inventoryを採取した。故障注入済みR01は3ファイル、R02/R03は各4ファイル。R02設定SHA-256は80097F455164611667E523D478561808FA58F33AD0923B69C3CCDA6414A85ACD、R03設定は11329FD16F752B5929F939A65A8DD641F62B964429AF2F82F60F05DD599841D1。R03の値は今回採取した現況基準である。新rootのbaseline/original-A.csv、baseline/original-B.csv、baseline/IT01-projects.csv（RelativePath,Length,SHA256）を以後の比較に利用する。
+- BではAのPASSと旧基準を事前照合し、固定commitから新rootのsource（detached worktree）、target、appdata/Roaming・Localを分離する。旧sourceのGit object storeはfetch/worktree管理情報のみ共有し、旧作業ファイル・旧target・旧lockを変更しない。新sourceでCargo.lockを生成（旧lockを流用しない）、cargo build --locked --example verify_save_recovery --target-dir <新target> を実行する。使用toolchain、HEAD、lockのビルド前後のSHA-256一致、exeのSHA-256、追跡ファイル不変、旧基準再照合を確認し、preparation-B.log、build-head.txt、build-manifest.csvを新rootに保存する。衝突・不一致・ビルド失敗では停止し、既存証跡を上書きしない。
+- Aは合格。B実行結果、C、IT-02全12試行は未取得。GUI起動・profile注入はBでは行わない。IT-01は3/3 PASS維持。製品全体coverage100%未達・MC/DC未計測、IT-03〜08・Root異常通知・SAVE-RECOVERY残存検証は未完了。今回は文書更新とB手順提示のみ、製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
