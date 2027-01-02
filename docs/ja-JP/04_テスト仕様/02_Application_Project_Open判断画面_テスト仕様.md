@@ -129,6 +129,55 @@ Open判断待ちの状態観測には、候補context/result/confirmed_dirty、C
 - ソースのHEAD、tracked変更なし、Git/Rust/Cargo版本、`cargo build --example verify_save_recovery --target-dir <隔離target>` の成功、実行ファイルの存在・SHA-256、生成されたCargo.lockのSHA-256を記録する。Cargo.lockは現行リポジトリの管理対象外であるため、旧worktreeのlockを流用しない。実機画面起動・故障注入・保存は本準備には含めない。
 - 旧A/Bの準備前後の全ファイル一致と新しい5コピーとの一致を確認し、利用者ログを受けてからIT-01-R01を開始する。既存検証結果の保全を優先し、元Projectの欠落・差異・実行中の検証Application・作業先衝突は中断条件とする。
 
+### 5.2 IT-02 検証用Application Adapter対応案（承認待ち）
+
+IT-01完了後に実施するApplication固有の判断のため、既存の実機検証example `examples/verify_save_recovery.rs` に**検証用の任意プロフィール**を追加する案（A案）を提案する。別exampleを新設し同じ状態観測を重複実装するB案よりも、既存のAdapter・実Event・Payload・Open回数・Registry/Panel観測を再利用できる。公開API、製品検査ロジック、保存形式、Localization、旧検証バイナリは変更しない。A案は利用者承認後に検証用コードのテスト設計→テスト配置→実装へ進む。以下は未実装の検証設計案である。
+
+#### 5.2.1 検証fixtureと判定の供給
+
+- Application所有領域 `application/open_decision_probe.toml` を検証用exampleだけが読み取る。ファイルが存在しない場合は既存挙動（実payload読取、Compatible／Consistent）を維持する。これは正式Project仕様の追加ファイルではない。
+- TOMLは既存依存のserde/tomlで厳密に解釈する。必須の非空case識別子、互換性・整合性の各kindと既存enumに対応する属性のみを許可する。未知kind・未知属性、必須属性欠落、TOML解析失敗・NotFound以外の読取失敗は検証fixture異常として明示的にErrorを返す。正常扱いへのフォールバックはしない。reason未設定はNone、文字列指定は変更せずSome（空文字も可）。正常kindには異常用属性を設定しない。
+- `inspect_project_data` と `check_project_consistency` は既存のread_payload検査を維持し、候補contextの同じプロフィールからそれぞれ実際の公開 `ProjectDataCompatibility`／`ProjectDataConsistency` を返却する。検査は読取専用、active payload・Root・Dirty・Registry・永続ファイル・保存処理に変更なし。Convertedは変換報告の模擬結果であり実データ変換はしない。
+- 各検査でプロフィールのcase、候補Root、実返却値（reasonとflagsを含む）を識別可能なログに追加する。ファイルなしの既存ログと意味は維持する。Open／Save／Project・Application Eventの観測は既存処理を使い、自動生成しない。判定結果をFramework内部から直接注入しない。
+- 旧IT-01のsource、exe、Cargo.lock、ログ、projectsと比較基準は保全する。承認・実装・CI確認後の検証用commitをIT02専用detached worktree・target・appdata・日時付きBackup rootに固定し、IT-01で保全済みの正常な元A/BからAとケース別Bの独立コピーを作る。Bにだけプロフィールを追加し、全ファイルの注入前／注入後マニフェストを保存する。各試行を別processで実施し、現行Project-Aを通常Openしてから候補を選択する。
+
+プロフィール例（検証用、R06続行不可・理由あり）：
+
+```toml
+case = "OPEN-UI-IT-02-07"
+
+[compatibility]
+kind = "compatible"
+
+[consistency]
+kind = "inconsistent"
+reason = "IT-02: Application data is inconsistent."
+can_open = false
+can_recover = true
+handled = false
+```
+
+互換性kindは compatible／converted／incompatible、整合性kindは consistent／inconsistent。converted/incompatibleにhandled必須、inconsistentにcan_open/can_recover/handled必須とする。reasonは異常kindで任意。両軸が正常なプロフィールも明示的に検証可能とする。fixtureの解析・マッピング・読取専用性・ファイルなし／異常経路を対象とする番号付き単体テストの詳細設計はA案承認後に先行作成する。
+
+#### 5.2.2 IT-02 実機試行番号案
+
+| 番号（OPEN-UI-IT-02-） | 互換性 | 整合性 | Application reason | 続行 |
+|---|---|---|---|---|
+| 01 | Converted | Consistent | 互換性あり | 可 |
+| 02 | Converted | Consistent | なし | 可 |
+| 03 | Incompatible | Consistent | 互換性あり | 不可 |
+| 04 | Incompatible | Consistent | なし | 不可 |
+| 05 | Compatible | Inconsistent(can_open=true) | 整合性あり | 可 |
+| 06 | Compatible | Inconsistent(can_open=true) | なし | 可 |
+| 07 | Compatible | Inconsistent(can_open=false) | 整合性あり | 不可 |
+| 08 | Compatible | Inconsistent(can_open=false) | なし | 不可 |
+| 09 | Incompatible | Inconsistent(can_open=false) | 両方あり | 不可 |
+| 10 | Incompatible | Inconsistent(can_open=false) | 互換性のみ | 不可 |
+| 11 | Incompatible | Inconsistent(can_open=false) | 整合性のみ | 不可 |
+| 12 | Incompatible | Inconsistent(can_open=false) | 両方なし | 不可 |
+
+合計12独立試行。handled=false、inconsistent時can_recover=trueに固定し、復旧操作が追加されないことを確認する。他flag・空reasonの全組合せは既存UT-12の対象と区別する。reasonは英語等の明確に識別できるApplication独自文言を用い、通常表示で原文のまま表示されることを確認する。各試行でmetadata名Project-B、候補Root、該当する全定型理由・reason、既定値使用説明なし（Framework正常）、技術詳細欄なしを確認する。拒否時はOpen不可文と無効の続行ボタンを実際に操作しても確定されないことを確認する。可能時はボタン有効を確認し、IT-02はすべて取消する（続行成功の試行はIT-06）。全ケースで判断前後A・saved-A・1/1・Registry・状態保持を確認し、追加OPEN_ATTEMPT/OPEN_SUCCESS/Opened/SAVEなし、終了後の全ファイル一致・実Eventログ・画面を記録する。実機12試行は未実施。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
@@ -395,6 +444,10 @@ Coverage artifact [18413233455](https://github.com/mayusaki3/workflow-ide-framew
 - 再試行の画面（スクリーンショット 2027-01-02 091748.webp、日本語・暗色Theme）で候補metadata名 Project-B、Root全文、Save ID不一致の定型理由、両IDがログと一致、既定値使用説明、続行／取消を確認。現行Project-A・saved-A・1/1・Fail Open OFF・AのRegistryを確認。初回の折りたたみ／展開画像と再試行の展開画像はあるが、再試行の展開後に再度折りたたんだ操作の結果は利用者確認待ち。
 - R03-R1ではAの初回Openのみ：OPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED各0、B-R03はINSPECT/CHECKのみ。取消後のApplication CloseRequested → Project CloseRequested（A、saved-A、1/1）→ Project Closed → Application Closing、ExitCode 0を確認。終了時の独立コピー19ファイル＋元A/B 8ファイルの全パス・サイズ・SHA-256一致（27/27）。
 - 初回R03の証跡・比較基準を上書きせず、再試行の証跡をrootの `R03-R1-20270102-091648449\verification.log`、`stdout.log`、`stderr.log` に分離した。R03の表示・状態・Event・保存保全・終了の確認条件は合格。展開→再折りたたみの実操作について利用者確認後にR03及びIT-01全体の完了判定を行う。IT-02〜08、全体coverage100%、Root異常通知、SAVE-RECOVERY残存検証は未完了、develop未マージ。
+
+#### 7.8.3 IT-01完了判定（2027-01-02）
+
+利用者からR03-R1の詳細展開後の再折りたたみ操作が正常に行えた旨の回答を得た。再折りたたみ後の個別画像は追加取得していないが、利用者実操作確認・前掲画面・Event・ファイル比較を併せてR03-R1をPASS、IT-01のR01/R02/R03全3試行をPASSと確定する。初回R03の操作漏れは不採用試行のまま保持し、合格数に加算しない。IT-02〜08、全体coverage100%、Root異常通知とSAVE-RECOVERY残存検証は未完了、develop未マージ。
 
 ## 8. 参照元
 
