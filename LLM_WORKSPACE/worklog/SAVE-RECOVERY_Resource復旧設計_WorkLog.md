@@ -798,6 +798,12 @@
 - 原因候補はPowerShell関数success streamへのTask.GetAwaiter().GetResult()結果混入（2呼出の出力未抑制）。件数・型の実証がないため未確定。テスト仕様§5.2.19へ記録。次はR01-R2-Aのみ、未抑制時の戻り値診断、[void]抑制後の0/7それぞれInt32単一値・stdout/stderr内容照合。別日時rootへ証跡保存。合格確認後にGUI再試行。
 - 今回文書更新のみ。製品・example・テスト・CI設定変更なし、develop未マージ。IT-01 3/3、IT-02以降、Root異常通知、SAVE-RECOVERY残存検証、全体coverage100%未達・MC/DC未計測の状況は不変。
 
+## Open判断画面 IT-02-R01-R2-A自己検証合格（2027-01-02）
+
+- R01-R2-A-20270102-180557021のログで原因確定。PowerShell 5.1.26100.10248、未抑制は0/7ともにVoidTaskResult×2＋Int32×1の3件。両Task結果を[void]で抑制後は各Int32単独（0/7）、stdout/stderr内容一致、自己検証PASS。
+- テスト仕様§5.2.20へ記録。次のR01-R2-Bは合格済み自己検証・固定HEAD/ビルド/既存fixtureを使い、別日時root・子process専用AppDataでGUI再実施。実ExitCode 0/単一Int32、画面、両PROFILE、Event、全95ファイルの前後照合を確認。初回・R1・R2-A証跡保全。実機R01合格確認後にR02へ移行。
+- 今回は自己検証のみ合格、実機R01保留（IT-02 0/12）、IT-01 3/3 PASS、残課題・coverage状況不変。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

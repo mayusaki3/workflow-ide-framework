@@ -532,6 +532,14 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 
 次の R01-R2-A はGUIなしの独立自己検証。前回同様の起動・handle保持・非同期stdout/stderr捕捉で出力抑制なしの戻り値件数/型/値を観測し、抑制あり（2箇所を[void]化）で終了コード0/7がそれぞれInt32 1件だけ返ること、stdout/stderrの内容一致を合格条件とする。日時付き新規証跡に保全、旧R01/R01-R1の結果は上書きしない。GUI再試行は自己検証合格ログ受領後に実施する。製品・example・自動テスト・CI設定変更なし、develop未マージ。
 
+#### 5.2.20 R01-R2-A自己検証合格・R01-R2-B実機再試行（2027-01-02）
+
+利用者提示の R01-R2-A-20270102-180557021/verification.log を確認した。PowerShell 5.1.26100.10248。出力未抑制では実ExitCode 0/7を正しく取得するが、どちらも関数戻り値3件（System.Threading.Tasks.VoidTaskResult×2、System.Int32×1）となる。前回R01-R1-Aの比較停止原因を実証した。2箇所のTask.GetAwaiter().GetResult()を[void]で抑制した後は0/7それぞれSystem.Int32単一値、stdout/stderrの期待内容一致、自己検証PASS。製品の終了異常ではなく検証手順の戻り値混入である。
+
+次のR01-R2-Bは同じ固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、exe/lock/fixtureでR01 GUIを再実施する。A自己検証合格ログを事前確認し、別日時rootと子process専用APPDATA/LOCALAPPDATAを使用。実証済みの直接Process起動・handle保持・stdout/stderr非同期捕捉・両Task結果出力抑制を使用し、戻り値1件・Int32・実ExitCode 0を確認する。§5.2.17〜18の画面条件・A状態維持・候補の両PROFILE・Event回数/順序・旧27＋新68ファイル・両ビルドの前後照合を再実施する。初回R01・R01-R1・R01-R2-Aの証跡は上書きしない。再提示ログと実画面が揃ってからR01全体合格を判定しR02へ進む。
+
+今回R01-R2-AのみPASS。実Applicationの終了コード・再試行画面は未取得、IT-02実機0/12（R01保留）。IT-01 3/3 PASS、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証、全体coverage100%未達・MC/DC未計測は維持。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
