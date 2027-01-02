@@ -696,6 +696,13 @@
 - 既存ProbeAdapterのpublic traitメソッドを直接呼び出すテストを先行配置する計画。未定義APIによるコンパイル失敗をREDと数えない。追加依存なし、独立短命fixture、明示exampleテスト実行・全OS CI・カバレッジを確認する。既存製品UT/COVは変更しない。全体coverage100%未達・分岐未計測維持。
 - 今回はテスト設計とドキュメント更新のみ。利用者承認後テストコード配置→先行RED/既存回帰確認→example実装の順に進む。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証は未完了、develop未マージ。
 
+## Open判断画面 IT-02 検証用Adapter単体テスト先行配置（2027-01-02）
+
+- 利用者承認に基づき、基準PR #8 HEAD `8c083e6002d9adaca686c81afcc694792b8948d2` のテスト仕様§5.2.3に対応するOPEN-UI-PROBE-UT-01〜14を `examples/verify_save_recovery/open_decision_probe_tests.rs` に配置。14番号、計133 subcase（実行・合格数ではない）。example本体にはテスト時だけのmodule宣言を追加。
+- 実ProbeAdapterの既存公開traitを直接呼ぶ。全subcaseに識別番号・期待値不一致の集約、各inspect/check直後の状態/Status/ディレクトリ・全バイト比較、strictエラーと候補間の非キャッシュ性、既存Open/Save回帰を含む。実GUI、正式Project、製品処理、公開API、依存/CI設定、旧実機証跡、既存UT/COVには変更なし。
+- 作業環境のRust toolchain未導入。正常36＋IT-02 12プロフィールのTOML構文を別解析器で確認したが、Rust実行/fmt/Clippy/RED/coverage未確認。テスト仕様§5.2.4へ配置を記録。次工程は実CIで先行REDと既存回帰を確認し、利用者承認後にexample Adapterを実装する。
+- IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、100% coverage未達・branch未計測を維持。develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

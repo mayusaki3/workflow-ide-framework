@@ -386,3 +386,7 @@ fn main() -> eframe::Result<()> {
     .on_application_event(|event| println!("SR-UI-03 APPLICATION_EVENT kind={event:?}"))
     .run()
 }
+
+#[cfg(test)]
+#[path = "verify_save_recovery/open_decision_probe_tests.rs"]
+mod open_decision_probe_tests;

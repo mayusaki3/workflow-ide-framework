@@ -213,6 +213,30 @@ A案の承認を受け、fixtureの読み取り・厳密な構文/意味検証�
 
 今回はテスト設計の記録までとし、利用者承認後にテストコードだけを配置する。製品・exampleの実装変更と実機ビルドは先行テスト確認後の工程。
 
+#### 5.2.4 単体テスト先行配置（2027-01-02）
+
+利用者の§5.2.3承認に基づき、PR #8 HEAD `8c083e6002d9adaca686c81afcc694792b8948d2` を基準に `examples/verify_save_recovery/open_decision_probe_tests.rs` へOPEN-UI-PROBE-UT-01〜14を配置した。検証example本体には末尾の `#[cfg(test)]` module宣言だけを追加し、非テスト時の挙動・既存Adapter処理を一切変更しない。製品コード、公開API、Cargo.toml、既存CI、既存UT/COVの変更なし。
+
+| テスト番号 | 配置したsubcase数 |
+|---|---:|
+| 01・02 | 各1 |
+| 03・04 | 各6 |
+| 05 | 24 |
+| 06 | 12 |
+| 07 | 8 |
+| 08 | 46 |
+| 09 | 3 |
+| 10 | 10 |
+| 11 | 2 |
+| 12 | 4 |
+| 13 | 6 |
+| 14 | 4 |
+| 合計 | 133 |
+
+各subcaseは番号と条件IDを明示し、期待値不一致を集約する。期待値は公開enum、独立TOML入力、既存ioエラー種別に基づく。fixture setup/観測不能によるpanicと期待値不一致は区別する。各inspect/check呼出直後にactive状態・実StatusHandle snapshot・全ディレクトリとファイルバイトを比較する。UT-11は候補切替に加えてinspectとcheckの間に同一候補プロフィールをテスト側で差替え、キャッシュ混入を検出する。UT-07〜09の原因確認はパス表記自体を除外し、エラーの原因文字列も要求する。UT-13/14は既存公開traitの実処理を直接呼ぶ回帰テストであり、Controller/UIの拒否条件を判定しない。
+
+作業環境にはRust toolchainがない。14個の `#[test]` 宣言とテスト範囲を静的に照合し、別のTOML解析器（Python tomllib）で正常reason/flag 36条件とIT-02の12プロフィールの構文を確認した。Rustコンパイル、fmt、Clippy、RED/GREEN、coverageは未確認。133 subcaseは配置数であり合格数ではない。次工程でCI結果を確認し、exampleテストが実際に実行されたかをログで照合する。必要時は明示exampleテスト実行を追加する。製品/検証用Adapterの実装は先行RED確認・利用者承認後。実機IT-02〜08、全体100%達成は未完了、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
