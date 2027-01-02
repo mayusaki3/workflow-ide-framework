@@ -580,6 +580,16 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 - 次はOPEN-UI-IT-02-05（R05）：Compatible／Inconsistent { reason: Some("IT-02: consistency reason"), can_open: true, can_recover: true, handled: false }。既存R05 profileをCの保全manifestと照合。候補metadata名Project-B、R05 Root全文、定型理由「Application dataに不整合があります。」とApplication原文reason、続行有効・取消有効を確認する。互換性異常理由、Open不可説明、Framework既定値説明、技術詳細、復旧操作を表示しない（can_recover=trueでも復旧操作を追加しない）。A通常Open→候補判断→続行せず取消→A維持→通常終了。実際の続行はIT-06まで行わない。実Adapter/Event・Lifecycle・単一Int32 ExitCode 0、前後全95ファイル・固定ビルド照合、画面証跡を採取。別日時root・子process専用AppData、旧証跡上書きなし。
 - 今回ドキュメント更新・R05手順提示のみ、R05〜12未実施。IT-01 3/3 PASS、IT-02 4/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+### 5.2.25 R05実機合格・R06不整合続行可（理由なし）試行準備（2027-01-02）
+
+利用者提示の R05-20270102-234029175/verification.log と画面2枚（2027-01-02 234125.webp、234233.webp）を照合した。固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、IT02-20270102-155635366。
+
+- R05-A〜H全合格。戻り値1件・System.Int32・ExitCode 0、候補INSPECT_PROFILE=Compatible／CHECK_PROFILE=Inconsistent { reason: Some("IT-02: consistency reason"), can_open: true, can_recover: true, handled: false }、両PROFILE各1。AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、Lifecycle sequence PASS。Registry id_lookup_matches=true、Panel要求対象A。
+- 日本語暗色Themeで候補metadata名Project-B・R05 Root全文、「Application dataに不整合があります。」、Application原文reason、続行有効・取消有効を確認。互換性異常理由、不可説明、Framework既定値説明、技術詳細、復旧操作なし。取消後Project-A、saved-A、1/1、Fail Open OFF、Registry resource-18f5719eb06825e4-1、resources/registered.txt維持。
+- 試行前後の旧27＋新68ファイル（95/95）、固定HEAD・両exe/lock・R05 profile（SHA-256 877F06E4D5EC7BB6745E8C368A4C853F5DE63DB3EEB1231A6EC3EC10DC31F149）照合一致。OPEN-UI-IT-02-05最終PASS、IT-02 5/12。
+- 次はOPEN-UI-IT-02-06（R06）：Compatible／Inconsistent { reason: None, can_open: true, can_recover: true, handled: false }、続行可。§5.2.2の条件とCで採取したmanifest、UTF-8/LFプロフィールのSHA-256 11C1CF63B7FDA9D0A78D47F807161166C0272BCE0BB66E2E6D313333ECBD937F（151 bytes）を照合する。候補metadata名/Root、定型不整合理由のみ、続行有効・取消有効、理由の空欄ラベル・不可説明・既定値説明・技術詳細・復旧操作なしを確認。A通常Open→R06判断→続行せず取消→A維持→通常終了。実際の続行成功試行はIT-06。実Adapter/Event・Lifecycle・単一Int32 ExitCode 0、前後全95ファイル・固定ビルド、画面を確認。別日時root・子process専用AppData、旧証跡上書きなし。
+- 今回ドキュメント更新・R06手順提示のみ、R06〜12未実施。IT-01 3/3 PASS、IT-02 5/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
