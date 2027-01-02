@@ -758,6 +758,12 @@
 - 追加module Regions 130/130、Functions 11/11、Lines 91/91、Branches 10/10（全4指標100%）。既存example本体はBranch 6/6だがLine 33.71%、Function 33.33%、Region 29.30%。製品全体のstable reportは従来同値、100%未達・MC/DC未計測を維持。テスト仕様§5.2.13へPROBE-COV-04〜06-R1 PASSを記録。
 - 次工程は利用者承認後、IT-02 Windows実機12試行の独立検証環境準備。IT-01 3/3 PASS、IT-02〜08・Root異常通知・SAVE-RECOVERY残存検証未完了。今回はドキュメントのみ、製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02 Windows実機準備開始（2027-01-02）
+
+- 利用者承認、テスト仕様§5.2.14へOPEN-UI-IT-02-00-A（旧基準・保全確認）、B（独立source/target/appdataとビルド）、C（12ケースの独立fixture）の準備順序を記録。PR #8 HEAD `7cd9c4fa2ffa594f9f604f336d23826850b62bc2` はCI合格 `4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e` から文書のみ差分。実機ビルド対象はCI合格commitに固定する。
+- 最初のAでは旧SR-UI-03-EXITのA/Bとbaseline-A/B.csv、IT-01の正常A/B、全projects 19ファイル、旧HEAD/実行ファイル/Cargo.lockを読取照合し、日時付き新規IT02 rootへmanifestとtranscriptを保全。旧証跡・元Projectは変更しない。欠落・差異・実行中・衝突で中断。Aの利用者ログ確認後B、Cへ移行する。
+- 今回は文書・実施手順のみ。実機準備・12試行未実施、IT-01 3/3 PASS維持、Adapterの計測4指標100%合格・全体100%未達/MC/DC未計測。製品・example・テスト・CI設定変更なし、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

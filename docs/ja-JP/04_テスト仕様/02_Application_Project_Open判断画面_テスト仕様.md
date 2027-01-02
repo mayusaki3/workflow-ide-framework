@@ -461,6 +461,20 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 
 追加検証用Adapterの自動テストと測定可能な4カバレッジ指標は合格。次工程は利用者承認後、§5.2.1〜2に基づくWindows実機OPEN-UI-IT-02の準備（別worktree・target・独立バックアップ、case別12試行の基準・ビルド記録作成）とする。全12試行の画面/操作/Event/保存保全を確認するまではIT-02合格としない。旧IT-01の証跡は変更しない。製品全体100%・MC/DC未達/未計測、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了。今回はドキュメントのみ更新、develop未マージ。
 
+#### 5.2.14 Windows実機 IT-02-00 準備開始（2027-01-02）
+
+利用者承認に基づき、§5.2.1〜2のIT-02の12試行準備へ移行する。実機ビルドの製品・検証example基準はCI合格commit `4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e` に固定する。PR #8 HEAD `7cd9c4fa2ffa594f9f604f336d23826850b62bc2` は同commitからテスト仕様とWorkLogだけの更新であり、製品・exampleに差分なしとGitHub compareで確認した。今回のCIで測定可能な新規Adapterの4指標100%、全体100%未達、MC/DC未計測を維持する。
+
+| 準備番号 | 対象 | 確認条件 |
+|---|---|---|
+| OPEN-UI-IT-02-00-A | 旧証跡・基準確認 | 旧SR-UI-03-EXITのA/Bと基準CSV8件、IT-01の正常A/Bコピー、IT-01全projectの現況19ファイル、旧HEAD・exe・Cargo.lockの一致を確認し、新規日時付きIT02 rootにmanifest・ログを保全。既存データは読取のみ |
+| OPEN-UI-IT-02-00-B | 独立ビルド | Aで確定したrootにsource/target/appdataを分離、CI合格commitでdetached worktree、Windows toolchain・exe・新規Cargo.lockのSHA-256とbuild成功を記録。旧lockを流用しない |
+| OPEN-UI-IT-02-00-C | 12ケース独立fixture | 旧正常A/Bから独立コピー、Bのケース別コピー12件。全ファイルの注入前/後manifestを別保存、プロフィール以外の差異なし。旧証跡の再照合 |
+ 
+準備はA→B→Cの順で、各結果を確認後に進む。Aは `D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\SR-UI-03-EXIT` のProject-A/Bとbaseline-A/B.csv、`D:\WORKPLACE\M1SH\DEV\Backups\workflow-ide-framework\OPEN-UI\IT01-20270102-021252597` のsource/target/projectsを参照する。新規rootは同OPEN-UI配下 `IT02-<yyyyMMdd-HHmmssfff>` とし、旧A/Bの基準CSVには相対パスまたは同Projectの正規パスとSHA-256が一意に対応することを要求する。既存CSVの実際の列名はWindows実機で確認し、対応不明・重複・差異・欠落・実行中example・既存rootとの衝突は停止条件（改変・再基準化で解消しない）。既存IT-01のexe/lockは§7.8の固定hashと比較。故障注入済みR01〜03を新たな正常元として利用しない。旧証跡・Project、main/develop作業ツリーへ書き込まない。Aで用意する新rootのmanifest（元A/B・IT-01 projects）を後続B/Cおよび試行前後の比較に利用する。AはGUI起動、ビルド、Projectコピー、fault profile注入をまだ行わない。
+
+新規実機準備・全12試行は未実施。ユーザー実機のAのログ（多重実行時は新日時root、上書き禁止）を受領後にBへ移行する。今回は文書と実機実施手順の提示まで。製品・example・既存テスト、CI設定、develop、旧実機証跡変更なし。IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
