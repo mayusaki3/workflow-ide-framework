@@ -400,6 +400,22 @@ nightly jobのcheckout SHAは上記対象commitに一致。Linux依存、rust-to
 
 今回はドキュメント記録のみ。MC/DC未計測、全体100%未達、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、develop未マージ。
 
+#### 5.2.12 Cargo.lock事前生成方針承認・nightly再検証準備（2027-01-02）
+
+利用者承認に基づき、§5.2.11の再検証方針を採用する。基準PR #8 HEAD `de5ea0f0f97d801ac4464feeac8032f28e646baa`。既存 `.gitignore` のCargo.lock非追跡方針、製品の依存定義、stable jobは変更せず、独立 `probe_branch_coverage` jobの環境準備を修正する。
+
+- 初回CIのchannel更新日2027-01-02を基に `dtolnay/rust-toolchain@master` の明示toolchain入力で `nightly-2027-01-02` を指定する（[公式README](https://github.com/dtolnay/rust-toolchain/blob/master/README.md) のdated toolchain指定方法）。cargo-llvm-cov 0.9.4を維持し、以降のCargo/rustcコマンドは全て同一toolchainを指定する。環境記録で初回compiler commit `8fa4b7bfca30a67e44bb3fd5bb0ce33099975313`、LLVM 23.1.8の一致を確認する。一致しない場合に無条件に計測しない。
+- `cargo +nightly-2027-01-02 generate-lockfile` を環境記録前に実行し、Cargo.lockが非空であること、SHA-256を記録する。生成済みCargo.lock、`coverage-branch-lock.sha256`、`coverage-branch-toolchain.txt` を計測前に独立artifact `open-decision-probe-branch-environment` へ保存することで後続の計測失敗時も依存解決・toolchain証跡を保持する。
+- 従来の14番号・133条件の `--example verify_save_recovery --all-features --locked --branch --no-report -- --nocapture` を維持。計測後 `sha256sum --check coverage-branch-lock.sha256` を実施し、lockの途中変更を検出する。独立branch report artifactにもCargo.lockとchecksumを同梱する。生成時の依存解決は別jobや過去のstable結果と同一とは仮定しない。
+
+| 検証番号 | 再検証条件 |
+|---|---|
+| OPEN-UI-PROBE-COV-04-R1 | 日付固定toolchain・compiler/LLVM照合、Cargo.lock生成、非空・hash記録、環境artifact upload、`--locked` 14番号133条件実行、計測後hash一致 |
+| OPEN-UI-PROBE-COV-05-R1 | 分岐summary/JSON/detailとlock証跡のartifact生成、対象moduleの非ゼロ分母と実行数取得 |
+| OPEN-UI-PROBE-COV-06-R1 | 対象moduleの分岐未網羅数確認（0なら計測対象分岐100%）。未計測・環境/工具エラーを合格扱いしない |
+
+変更はnightly jobの環境・証跡準備および文書のみ。新HEADの実行は未確認であり再CI結果で判定する。従来stableの3指標100%達成・全体100%未達、branch/MC/DC未計測を維持。製品コード・example・既存テスト・Cargo.toml・.gitignore・旧証跡・developは変更なし。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |

@@ -745,6 +745,12 @@
 - nightly job 164909297592は対象HEAD checkout、nightly導入（channel更新日2027-01-02、rustc 1.103.0-nightly commit `8fa4b7bfca30a67e44bb3fd5bb0ce33099975313`、LLVM 23.1.8）、cargo-llvm-cov 0.9.4導入まで成功。環境記録の `sha256sum Cargo.lock` で不存在エラー。その後の計測・テスト・report/branch artifactは未実施。.gitignoreのlock非追跡方針を設計時に見落としたことによる環境準備の失敗。
 - テスト仕様§5.2.11へPROBE-COV-04環境FAIL、05未実施、06未判定を記録。次工程案はlock非追跡方針を維持し、隔離job内で先に生成・SHA/実lock保全、nightly-2027-01-02で再照合の上 `--locked` 計測（承認待ち）。今回はドキュメントのみ、CI設定・製品・example・テスト・依存は未変更。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%未達・branch/MC/DC未計測、develop未マージ。
 
+## Open判断画面 IT-02 Cargo.lock先行生成承認・nightly再検証準備（2027-01-02）
+
+- §5.2.11の再検証案を利用者承認。基準HEAD `de5ea0f0f97d801ac4464feeac8032f28e646baa`。隔離nightly jobで `nightly-2027-01-02` を明示指定し、初回compiler commit/LLVMの一致を確認。cargo-llvm-cov 0.9.4および既存stable計測は維持。
+- `cargo generate-lockfile` をhash取得前に実行、Cargo.lock非空・SHA-256・toolchain情報を計測前の独立artifact `open-decision-probe-branch-environment` に保全。`--locked` 計測後にhash一致を確認、最終branch report artifactにもlock/checksumを同梱。lock非追跡方針・製品依存定義は変更しない。
+- テスト仕様§5.2.12にPROBE-COV-04〜06-R1の再検証条件を記録。nightly実動作は新HEADのCI待ち。既存stableの追加module3指標100%達成・全体100%未達、branch/MC/DC未計測、IT-02〜08・Root異常通知・SAVE-RECOVERY残存検証未完了、develop未マージ。製品・example・既存テスト変更なし。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

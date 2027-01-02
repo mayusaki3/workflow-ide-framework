@@ -58,8 +58,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: nightly-2027-01-02
           components: llvm-tools-preview
       - name: Install Linux dependencies
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libx11-dev libxkbcommon-dev libwayland-dev
@@ -67,30 +68,50 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov@0.9.4
+      # The repository intentionally does not track Cargo.lock.
+      - name: Generate verification lockfile
+        run: cargo +nightly-2027-01-02 generate-lockfile
       - name: Record branch measurement environment
         shell: bash
         run: |
+          test -s Cargo.lock
+          sha256sum Cargo.lock | tee coverage-branch-lock.sha256
           {
             git rev-parse HEAD
-            sha256sum Cargo.lock
-            rustc +nightly -vV
-            cargo +nightly -V
-            cargo +nightly llvm-cov --version
+            cat coverage-branch-lock.sha256
+            rustc +nightly-2027-01-02 -vV
+            cargo +nightly-2027-01-02 -V
+            cargo +nightly-2027-01-02 llvm-cov --version
           } | tee coverage-branch-toolchain.txt
+          grep -Fx 'commit-hash: 8fa4b7bfca30a67e44bb3fd5bb0ce33099975313' coverage-branch-toolchain.txt
+          grep -Fx 'LLVM version: 23.1.8' coverage-branch-toolchain.txt
+      - name: Preserve resolved branch measurement environment
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-decision-probe-branch-environment
+          path: |
+            Cargo.lock
+            coverage-branch-lock.sha256
+            coverage-branch-toolchain.txt
+          if-no-files-found: error
       - name: Measure verification example branch coverage
-        run: cargo +nightly llvm-cov --example verify_save_recovery --all-features --locked --branch --no-report -- --nocapture
+        run: cargo +nightly-2027-01-02 llvm-cov --example verify_save_recovery --all-features --locked --branch --no-report -- --nocapture
+      - name: Verify branch measurement lockfile is unchanged
+        run: sha256sum --check coverage-branch-lock.sha256
       - name: Show branch coverage including examples
         shell: bash
-        run: cargo +nightly llvm-cov report --branch --include-examples --show-missing-lines | tee coverage-branch-summary.txt
+        run: cargo +nightly-2027-01-02 llvm-cov report --branch --include-examples --show-missing-lines | tee coverage-branch-summary.txt
       - name: Export branch coverage data
-        run: cargo +nightly llvm-cov report --branch --include-examples --json --output-path coverage-branch.json
+        run: cargo +nightly-2027-01-02 llvm-cov report --branch --include-examples --json --output-path coverage-branch.json
       - name: Export detailed branch execution counts
-        run: cargo +nightly llvm-cov report --branch --include-examples --text --output-path coverage-branch-detail.txt
+        run: cargo +nightly-2027-01-02 llvm-cov report --branch --include-examples --text --output-path coverage-branch-detail.txt
       - name: Upload verification example branch coverage data
         uses: actions/upload-artifact@v4
         with:
           name: open-decision-probe-branch-coverage
           path: |
+            Cargo.lock
+            coverage-branch-lock.sha256
             coverage-branch-toolchain.txt
             coverage-branch-summary.txt
             coverage-branch.json
