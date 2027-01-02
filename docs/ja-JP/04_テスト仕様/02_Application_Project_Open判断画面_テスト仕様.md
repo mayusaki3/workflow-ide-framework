@@ -325,6 +325,36 @@ JSONのartifact `open-commit-coverage`（18445995739）は生成・upload成功�
 
 今回はworkflow追加とその記録まで。追加reportおよび上の検証番号の実行結果は新HEADのCI待ち。恒久CI方針の変更、製品・テスト変更、developへのマージ、実機試行なし。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%要求は未完了。
 
+#### 5.2.9 example追加coverage計測結果（2027-01-02）
+
+対象コミット `dd2864083565d7c0b04d07e179415928827af893` の [Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53250258713) と [Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53250258715) の全job成功を確認。実ジョブログ4件（coverage 164905664845、Windows 164905664379、Linux 164905664361、macOS 164905664338）を照合し、各421/421（既存407、新規PROBE-UT-01〜14すべてPASS、失敗・ignored 0）、fmt (164905664462)・Clippy (164905664133) PASS。従来reportと追加reportは単一のcoverage計測から生成、別artifactのuploadに成功した。
+
+| Artifact | ID | 内容 |
+|---|---:|---|
+| open-commit-coverage | 18446287172 | coverage.json |
+| open-commit-coverage-with-examples | 18446925538 | coverage-with-examples.txt、coverage-with-examples.json |
+
+rustc 1.101.0、LLVM 23.1.8、cargo-llvm-cov 0.9.4。追加reportの実ジョブログ上のファイル別集計を確認した（artifact内部JSONの個別レコードを再解析したものではない）。
+
+| 対象 | Regions | Functions | Lines | Branches |
+|---|---:|---:|---:|---|
+| **examples/verify_save_recovery/open_decision_probe.rs**（追加module） | **130/130 (100%)** | **11/11 (100%)** | **91/91 (100%)** | 未計測 (0/0) |
+| examples/verify_save_recovery.rs（既存example本体） | 80/273 (29.30%) | 7/21 (33.33%) | 90/267 (33.71%) | 未計測 (0/0) |
+| 従来report合計 | 5987/11388 (52.57%) | 697/1205 (57.84%) | 6648/11986 (55.46%) | 未計測 (0/0) |
+| example込みreport合計 | 6197/12752 (48.60%) | 715/1294 (55.26%) | 6829/13323 (51.26%) | 未計測 (0/0) |
+
+追加moduleの未実行region・関数・行は各0であり、missing lines一覧にも当該ファイルは出現しない。example本体の既存未実行行は177行あるが、現行ソースと一覧を照合し、今回追加したinspect/check委譲行（122、132）は未実行行に含まれないことを確認した。既存GUI・初期化処理の未計測/未網羅と新規moduleを区別する。従来report合計値は§5.2.7と一致しており、examplesを含むreport合計値との差は集計対象の違いによる。
+
+| 検証番号 | 判定 |
+|---|---|
+| OPEN-UI-PROBE-COV-01 | PASS（421件・従来report/独立artifact） |
+| OPEN-UI-PROBE-COV-02 | PASS（追加report・別artifact・両対象のファイル別集計） |
+| OPEN-UI-PROBE-COV-03 | 合格：Regions/Functions/Linesの3指標。Branches/MC/DCは未計測、全体100%判定は保留 |
+
+**次工程案（承認待ち）**：既存stable CIおよび上の2種類のreportを維持したまま、追加の隔離CI jobでnightly toolchainを使い、`verify_save_recovery` exampleのテスト14番号を明示対象としてbranch coverageを計測する。cargo-llvm-cov [v0.9.4 README](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.4/README.md) ではbranch計測をnightlyが必要なunstable機能と明記している。実際のコマンド、toolchainのバージョン、対象ファイルの分母・未実行branch、report/独立artifactを記録し、0/0は未計測と扱う。不足が判明した場合は新規の番号付き補完テストの設計・承認を先行する。MC/DCはbranchとは異なる指標であり、達成を主張しない。今回の結果のみでは全体100%要件を満たさない。IT-02実機12試行にはまだ移行しない。
+
+今回はドキュメントのみ更新。製品コード、example、既存テスト、CI設定およびdevelopを変更しない。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |

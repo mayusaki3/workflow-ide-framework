@@ -727,6 +727,12 @@
 - テスト仕様§5.2.8へOPEN-UI-PROBE-COV-01〜03の確認条件を記録。対象新規moduleの関数・行・regionの分母と未実行箇所を既存example全体・従来製品reportと分離して評価する。branch/MC/DC未計測、全体100%未達を維持。
 - 今回の変更はworkflowおよびドキュメントのみ。新HEADのCI結果は未確認、既存テスト・製品・example・Step 1 workflow・旧実機証跡は変更なし。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、develop未マージ。
 
+## Open判断画面 IT-02 example追加coverage結果（2027-01-02）
+
+- 対象HEAD `dd2864083565d7c0b04d07e179415928827af893` の [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53250258713)・[Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53250258715) 全job PASS。Windows/Linux/macOS/coverage実ログ各421/421（407既存＋PROBE-UT-01〜14、失敗・ignored 0）、fmt・Clippy PASS。
+- 従来および追加report生成、artifact 18446287172・18446925538 upload成功。追加reportの実ログから `open_decision_probe.rs` Regions 130/130、Functions 11/11、Lines 91/91（各100%・未実行0）を確認。既存example本体はRegions 29.30%、Functions 33.33%、Lines 33.71%。今回の委譲行122/132は未実行一覧にない。従来report合計の数値は前回と一致（52.57%/57.84%/55.46%）。branch 0/0、MC/DCは未計測であり全体100%未達を維持する。
+- テスト仕様§5.2.9へOPEN-UI-PROBE-COV-01/02 PASS、03のregion/function/line合格・branch未計測を記録。次工程案はstable計測を維持した別nightly jobによるbranch計測（承認待ち）。既存製品、example、テスト、CI設定には変更なし。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
