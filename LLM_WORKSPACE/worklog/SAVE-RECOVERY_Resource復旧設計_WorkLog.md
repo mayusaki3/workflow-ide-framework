@@ -670,6 +670,12 @@
 - R01（Framework設定欠落）PASS。日本語・暗色Themeでmetadata名Project-B、Root全文、固有理由、既定値使用、続行／取消、詳細なしを確認。判断待ちではA・saved-A・1/1を保持。取消後の通常終了でAのCloseRequestedを確認、OPEN_ATTEMPT/OPEN_SUCCESS/Openedは各1、SAVE/OPEN_FAILEDは各0、終了順序正常。ExitCode値は空欄で数値未確認。終了後の独立コピー19ファイル＋旧A/B 8ファイル一致。退避済み設定・注入後基準・EventログはR01証跡ディレクトリに保持。
 - 次工程はIT-01-R02、続いてR03の独立検証。IT-01全体・IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、100% coverage未達を維持。今回の更新はドキュメントのみ、develop未マージ。
 
+## Open判断画面Windows実機 IT-01-R02合格（2027-01-02）
+
+- テスト仕様§7.8.1に利用者提供のR02 transcript・折りたたみ／展開画面を反映。基準HEAD・実行ファイル／lockのSHA-256、既存R01を含む事前比較一致。R02の設定だけを不正TOMLに変更し、元設定をProject外へ保全。元の設定SHA-256 `0735CC01DA6961B439D1DB610E130613BF7E0905EC308B56756A93F1CA142F24`、注入後 `80097F455164611667E523D478561808FA58F33AD0923B69C3CCDA6414A85ACD`。
+- R02 PASS。日本語・暗色Themeで候補名・Root・固有理由・既定値使用・続行／取消、詳細の折りたたみ状態と展開状態で実解析エラー表示を確認。詳細Debug表現のエスケープ文字は現行設計どおりで可読性改善余地あり。再折りたたみ後の個別画像未取得。判断待ちと取消後はA・saved-A・1/1を維持。OPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED各0、終了順序正常、ExitCode 0、独立コピー19＋旧A/B 8の全27ファイル一致。
+- 次工程はIT-01-R03。IT-01全体・IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、100% coverage未達を維持。ドキュメントのみ更新、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

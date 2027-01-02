@@ -380,6 +380,14 @@ Coverage artifact [18413233455](https://github.com/mayusaki3/workflow-ide-framew
 - 終了後、独立コピー5件（故障注入済みR01の3ファイルを含む19ファイル）および旧A/B（8ファイル）の全パス・サイズ・SHA-256がそれぞれの比較基準と一致。証跡はrootの `preparation.log` と `R01\verification.log`、`R01\stdout.log`、`R01\stderr.log`、`R01\after-injection.csv` に保持。
 - IT-01はR01のみ合格、R02/R03は未実施。次は独立コピーR02のFramework設定内容異常（詳細展開／折りたたみ、取消・A保持、Event・ファイル比較）を検証する。IT-02〜08、全体カバレッジ100%、Root異常通知、SAVE-RECOVERY残存検証は未完了。develop未マージ。
 
+#### 7.8.1 Windows実機 IT-01-R02（2027-01-02）
+
+- IT-01-R02：PASS。IT-01-00と同一の製品基準HEAD、実行ファイル・Cargo.lockのSHA-256一致を再確認。旧A/BおよびR01故障注入後を含む5独立コピーの事前比較一致。R02専用コピーの設定だけを不正TOML（閉じ括弧のないテーブル宣言）に変更。元設定をProject外に保全（SHA-256 `0735CC01DA6961B439D1DB610E130613BF7E0905EC308B56756A93F1CA142F24`）、注入後設定SHA-256 `80097F455164611667E523D478561808FA58F33AD0923B69C3CCDA6414A85ACD`、他ファイル不変。
+- 日本語・暗色Themeの実画面（利用者提示のスクリーンショット 2027-01-02 090449.webp、090502.webp）で、metadata名Project-B、候補Root全文、Framework設定内容異常の定型理由、復旧用既定値使用説明、続行／取消の同時可視を確認。詳細の折りたたみ状態と展開状態（実TOML解析エラー、line 1 column 11、unclosed table、期待する閉じ括弧）を確認。詳細理由には解析エラーのDebug表現のエスケープ文字も表示される。現行の詳細値をそのまま表示する設計に沿い、可読性の改善余地として区別する。再折りたたみ後の個別画像は未取得。
+- 判断待ち中はProject-A・saved-A・1/1・Fail Open OFF。候補B-R02のINSPECT/CHECKのみが発生し、OPEN_ATTEMPT 1、OPEN_SUCCESS 1、Opened 1、SAVE 0、OPEN_FAILED 0（Aの初回Openのみ）。取消後のApplication CloseRequested → Project CloseRequested（A、saved-A、1/1）→ Project Closed → Application Closingの順序およびExitCode 0を確認。
+- 終了後の独立コピー5件（19ファイル、R01/R02注入後基準）と旧A/B 8ファイル、計27ファイルの全パス・サイズ・SHA-256一致。証跡は同じ検証rootの `R02\verification.log`、`R02\stdout.log`、`R02\stderr.log`、`R02\after-injection.csv`、`R02\framework_settings.original.toml` に保持。
+- IT-01のR01/R02の2試行が合格。次はR03（Save ID不一致、両IDの詳細展開→折りたたみ、取消）。IT-01全体・IT-02〜08、全体coverage100%、Root異常通知、SAVE-RECOVERY残存検証は未完了。develop未マージ。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)
