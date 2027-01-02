@@ -513,6 +513,17 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 - R01専用証跡root R01（衝突時は停止）にverification.log、stdout.log、stderr.logを保存し、画面は利用者から提示を受ける。APPDATA/LOCALAPPDATAはIT02のappdata/R01に分離して子processへ渡し、親processの環境変数は復元する。作業ディレクトリはR01。GUI操作と自動照合を区別し、画面・利用者実操作確認までR01全体を合格としない。
 - 今回は準備結果のドキュメント記録とR01実施手順提示のみ。WindowsのR01実行・全IT-02試行未取得。IT-01 3/3 PASS、IT-03〜08・Root異常通知・SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+#### 5.2.18 IT-02-R01初回結果・終了コード取得の再検証（2027-01-02）
+
+利用者提示の R01/verification.log およびスクリーンショット3枚（2027-01-02 164537.webp、164605.webp、164643.webp）を照合した。IT02-20270102-155635366、固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e を維持。
+
+- R01の日本語暗色Theme実画面で、現行Project-A、saved-A、1/1、Fail Open OFF、Registry resource-18f5719eb06825e4-1とresources/registered.txtが判断前・判断中・取消後とも維持された。候補名Project-B・Root全文・「Application dataの変換が報告されました。」・原文 IT-02: compatibility reason・続行/キャンセルを確認。Framework異常理由、既定値使用説明、技術詳細欄、Open不可説明、復旧操作は表示なし。取消後に判断画面が閉じ、候補未確定。
+- 候補Rootに対するINSPECT_PROFILEはConverted { reason: Some("IT-02: compatibility reason"), handled: false }、CHECK_PROFILEはConsistent、各1回。OPEN_ATTEMPT/OPEN_SUCCESS/Opened各1（Aのみ）、SAVE/OPEN_FAILED 0。AのRegistry参照照合true、Panel要求を確認。Application Starting→Started→Project Opened(A)→Application CloseRequested→Project CloseRequested(A、saved-A、1/1)→Project Closed→Application Closingを確認。
+- 試行前後の旧27＋IT-02の68ファイル（計95）、両ビルドのHEAD・exe/lock SHA-256比較PASS。製品表示・状態・Event・ファイル保全の観測条件は合格。
+- 初回のExitCode欄は空欄で、末尾の自動判定が R01 automated verification failed. で停止した。提示スクリプトの Start-Process -PassThru で返されたProcessからWaitForExit後に終了コードを取得する経路では値を取得できなかった。実際のプロセス終了コードは未観測であり、製品異常終了と断定しない。初回R01は終了コード条件未判定のため全体保留（合格数0/12）。初回ログ・画面は保存、上書き・削除しない。
+- 再試行R01-R1-<日時>は同じfixture・固定exe/lockを使用し、別証跡/APPDATAに分離。System.Diagnostics.Process をProcessStartInfoから直接生成・Startし、Process handleを保持、stdout/stderrを別ファイルへ非同期コピー、WaitForExit後のExitCodeを明示取得する。GUI前に同一捕捉処理でcmdの終了コード0/7を照合し、取得不成立ならGUIを起動しない。再試行でA→B-R01判断→キャンセル→A維持→通常終了、実Event・前後全95ファイル・ハッシュ一致、ExitCode 0を再確認する。画面は再提示を受け、合格確認後R02へ移行する。
+- 今回は初回観測結果と再試行手順の記録のみ。再試行はWindows実機未実施。IT-01 3/3 PASS、IT-02実機0/12（R01保留）、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・自動テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |

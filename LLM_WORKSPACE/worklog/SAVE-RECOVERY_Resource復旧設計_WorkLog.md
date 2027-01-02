@@ -785,6 +785,13 @@
 - テスト仕様§5.2.17へ記録。次工程はR01（Converted/Consistent、互換性reasonあり）。独立processでA通常Open→B-R01候補判断・画面確認→キャンセル→A状態維持確認→通常終了。続行はIT-06まで行わない。実Adapterの両PROFILEログ、Event順序/回数、前後の全ファイル比較、画面証跡を取得する。実機操作・画面未確認をPASSにしない。
 - 今回は文書更新・R01手順提示のみ。IT-01 3/3 PASS、IT-02実機0/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02-R01初回実機結果・ExitCode再取得（2027-01-02）
+
+- 利用者提示のR01/verification.log、スクリーンショット3枚を確認。固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、IT02-20270102-155635366。Converted/Consistent、原文reason、候補名・Root、続行/キャンセル、不必要な説明/詳細なし、Aの状態・Registry・Panel保持を確認。両PROFILE各1、OPEN_ATTEMPT/OPEN_SUCCESS/Opened各1（Aのみ）、SAVE/OPEN_FAILED 0、終了Event順序一致。新旧計95ファイル、両ビルド前後SHA-256・HEAD一致。
+- 初回ExitCodeは空欄、検証スクリプト末尾の0比較で自動検証停止。表示・状態・Event・保全条件はPASSだが実際の終了コードは未観測、R01全体保留（IT-02 0/12）。製品エラーとは断定しない。テスト仕様§5.2.18を記録。
+- 次は初回証跡を保持し別日時root R01-R1で再試行。ProcessStartInfo/System.Diagnostics.Process直接起動・handle保持・非同期stdout/stderrコピー・WaitForExit後のExitCode取得。事前にcmdの0/7で同一取得手順を確認し、失敗時GUI起動なし。同じfixture/ビルド、画面、Event、全95ファイル、終了コード0の確認後R02へ進む。再試行は未実施。
+- 今回文書更新のみ。IT-01 3/3 PASS、IT-02 R01保留、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
