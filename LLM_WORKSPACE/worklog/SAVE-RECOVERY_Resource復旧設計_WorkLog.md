@@ -810,6 +810,12 @@
 - テスト仕様§5.2.21へ記録。R01最終PASS、IT-02 1/12。次はR02（Converted reason=None、Consistent、続行可）。定型理由のみ・不要表示なし・A保持・取消の確認。固定ビルド/準備済みR02 profile、実証済み終了コード取得手順を使用し別証跡rootに実機結果を保全。
 - 今回文書更新のみ。IT-01 3/3 PASS、IT-02 R02〜12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02-R02合格・R03続行不可試行準備（2027-01-02）
+
+- R02-20270102-195848951ログ・画面2枚を照合、R02-A〜H PASS。戻り値単一Int32、ExitCode 0、Converted reason=None/Consistent、両PROFILE各1、AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、Lifecycle順序PASS。定型理由のみ・候補名/Root・続行/取消・不要表示なし、A状態/Registry/Panel保持、旧27＋新68ファイルと両ビルド・R02 profile前後一致。R02最終PASS、IT-02 2/12。
+- テスト仕様§5.2.22へ記録。次はR03（Incompatible、互換性reasonあり、Consistent、続行不可）。不可説明・無効ボタンを実操作しても候補未確定・判断画面/A保持、取消後状態・実Event・全95ファイル照合を確認する。検証済み終了コード取得方式、固定ビルド/既存R03 profileを使用し証跡分離。利用者の実操作確認も要する。
+- 今回文書更新のみ。IT-01 3/3 PASS、IT-02 2/12、R03〜12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

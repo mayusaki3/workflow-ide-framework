@@ -550,6 +550,16 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 - 次はOPEN-UI-IT-02-02（R02）：Converted { reason: None, handled: false }／Consistent。R02 profile SHA-256 FC4816EF8DA60F1EF72382E67B8D0729431020D518ECEA20D1E078C25F1E276F。変換定型理由のみ、Application追加理由・空欄ラベル・Framework既定値説明・技術詳細・Open不可説明・復旧操作なし、候補名Project-B・Root全文、続行有効/キャンセル。A通常Open→B-R02判断→キャンセル→A維持→終了。実証済みR01-R2-Bの直接Process/単一Int32取得、実Eventと候補profile、旧27＋新68ファイル・固定ビルド前後比較を再利用し、別証跡/子process専用appdataに保存する。R02実機ログ・画面取得後に次へ進む。
 - 今回はドキュメント更新とR02手順提示のみ。IT-01 3/3 PASS、IT-02 1/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+#### 5.2.22 R02実機合格・R03続行不可試行準備（2027-01-02）
+
+利用者提示の R02-20270102-195848951/verification.log と画面2枚（2027-01-02 195925.webp、195936.webp）を照合した。固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、IT02-20270102-155635366。
+
+- R02-A〜H全合格。戻り値1件・System.Int32・ExitCode 0、実INSPECT_PROFILE=Converted { reason: None, handled: false }、CHECK_PROFILE=Consistent各1。AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、終了Lifecycle sequence PASS。Registry id_lookup_matches=true・Panel要求対象A。
+- 日本語暗色Themeで候補metadata名Project-B、R02 Root全文、「Application dataの変換が報告されました。」のみ表示。追加reason・空欄ラベル・Framework既定値説明・技術詳細・Open不可説明・復旧操作なし、続行/キャンセルを確認。取消後Project-A・saved-A・1/1・Fail Open OFF・Registry resource-18f5719eb06825e4-1・resources/registered.txt維持。試行前後の旧27＋新68ファイル（95/95）、両HEAD・exe/lock、R02 profile hash一致。OPEN-UI-IT-02-02最終PASS、IT-02 2/12。
+- 次はOPEN-UI-IT-02-03（R03）：Incompatible { reason: Some("IT-02: compatibility reason"), handled: false }／Consistent、続行不可。profile SHA-256 76017545D05D7A4E5141B3DC4265C3CE2149EF62A70469448B6F05A8EDA15456。現行Localizationの「Application dataに互換性がありません。」「このProjectを開くことはできません。」、Application reason原文、候補名Project-B/Root全文、続行ボタン無効・キャンセル有効、不要な既定値説明・技術詳細・復旧操作なしを確認。
+- A通常Open→B-R03判断→無効の「続行して開く」を実際にクリックし確定されない（判断画面維持、A状態及び1/1維持）ことを確認→キャンセル→A保持→通常終了。クリック実施・反応は画面と利用者確認で記録し、Eventで候補へのOPEN_ATTEMPT/OPEN_SUCCESS/Openedなしを補強する。既存の検証済みProcess捕捉、単一Int32 ExitCode 0、実Adapter結果・Event順序/回数・前後全95ファイル及びビルド比較を維持。別日時証跡・子process専用AppData、旧証跡上書きなし。
+- 今回ドキュメント更新・R03手順提示のみ、R03〜12は未実施。IT-01 3/3 PASS、IT-02 2/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
