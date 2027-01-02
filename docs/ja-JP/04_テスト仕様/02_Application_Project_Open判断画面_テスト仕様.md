@@ -388,6 +388,14 @@ Coverage artifact [18413233455](https://github.com/mayusaki3/workflow-ide-framew
 - 終了後の独立コピー5件（19ファイル、R01/R02注入後基準）と旧A/B 8ファイル、計27ファイルの全パス・サイズ・SHA-256一致。証跡は同じ検証rootの `R02\verification.log`、`R02\stdout.log`、`R02\stderr.log`、`R02\after-injection.csv`、`R02\framework_settings.original.toml` に保持。
 - IT-01のR01/R02の2試行が合格。次はR03（Save ID不一致、両IDの詳細展開→折りたたみ、取消）。IT-01全体・IT-02〜08、全体coverage100%、Root異常通知、SAVE-RECOVERY残存検証は未完了。develop未マージ。
 
+#### 7.8.2 Windows実機 IT-01-R03／R03-R1（2027-01-02）
+
+- 初回R03はProject-Aの先行Openを失念したため、初期状態からB-R03を検査した試行となった。利用者提示の画面（スクリーンショット 2027-01-02 091256.webp、091314.webp）で詳細折りたたみ・展開と両Save ID表示を確認したが、A保持の判定には使用しない。再実行時の `R03 already exists. Do not overwrite.` は検証成果の上書き防止であって製品障害ではない。
+- R03-R1では追加故障注入を行わず、R03既存注入後比較基準と元A/Bを含む全27ファイル一致を開始前に確認した。基準HEAD `2d2242a06846dbc198cf01dbbeb12184dea587bc`、スクリプトのバイナリ／Cargo.lock照合を通過。Project Save ID `save-1798470228740526000-4`、Framework Save ID `save-1798470228740526000-999` をログで確認。
+- 再試行の画面（スクリーンショット 2027-01-02 091748.webp、日本語・暗色Theme）で候補metadata名 Project-B、Root全文、Save ID不一致の定型理由、両IDがログと一致、既定値使用説明、続行／取消を確認。現行Project-A・saved-A・1/1・Fail Open OFF・AのRegistryを確認。初回の折りたたみ／展開画像と再試行の展開画像はあるが、再試行の展開後に再度折りたたんだ操作の結果は利用者確認待ち。
+- R03-R1ではAの初回Openのみ：OPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED各0、B-R03はINSPECT/CHECKのみ。取消後のApplication CloseRequested → Project CloseRequested（A、saved-A、1/1）→ Project Closed → Application Closing、ExitCode 0を確認。終了時の独立コピー19ファイル＋元A/B 8ファイルの全パス・サイズ・SHA-256一致（27/27）。
+- 初回R03の証跡・比較基準を上書きせず、再試行の証跡をrootの `R03-R1-20270102-091648449\verification.log`、`stdout.log`、`stderr.log` に分離した。R03の表示・状態・Event・保存保全・終了の確認条件は合格。展開→再折りたたみの実操作について利用者確認後にR03及びIT-01全体の完了判定を行う。IT-02〜08、全体coverage100%、Root異常通知、SAVE-RECOVERY残存検証は未完了、develop未マージ。
+
 ## 8. 参照元
 
 - [Application / Project仕様](../02_仕様/02_Application_Project.md)
