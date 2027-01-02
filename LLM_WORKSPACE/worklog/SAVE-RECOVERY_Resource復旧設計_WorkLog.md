@@ -778,6 +778,13 @@
 - テスト仕様§5.2.16へ結果とC-01〜05手順を記録。元正常A/BとB-R01〜12の独立コピー（14件、56ファイル）を新rootで作成し、固定commit UT-06と一致する12プロフィールのみ追加（68ファイル）。注入前後のmanifest、case/profile hash、旧証跡・新ビルド比較、transcriptを保全する。プロフィール12件のTOML構文を別解析器で確認。CのWindows実行は利用者ログ待ち。
 - A/B PASS、C・IT-02全12実機試行は未完了。GUI起動・Open/SaveはCでは行わない。IT-01 3/3 PASS、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02-00-C合格・R01実機試行準備（2027-01-02）
+
+- 利用者提示の preparation-C.log に基づきC-01〜05 PASS。固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、検証root IT02-20270102-155635366。A/B/C準備3/3 PASS。
+- 独立14Project、注入前56ファイルと正常元の照合PASS。12プロフィールの全hash照合と実ログ内容を§5.2.2/PROBE-UT-06に照合し、全12条件一致。注入後68ファイル（元56不変＋追加12）一致。注入前後のmanifest・profile manifestを保全。旧27ファイル・旧/新ビルド・新build manifest再照合PASS。
+- テスト仕様§5.2.17へ記録。次工程はR01（Converted/Consistent、互換性reasonあり）。独立processでA通常Open→B-R01候補判断・画面確認→キャンセル→A状態維持確認→通常終了。続行はIT-06まで行わない。実Adapterの両PROFILEログ、Event順序/回数、前後の全ファイル比較、画面証跡を取得する。実機操作・画面未確認をPASSにしない。
+- 今回は文書更新・R01手順提示のみ。IT-01 3/3 PASS、IT-02実機0/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

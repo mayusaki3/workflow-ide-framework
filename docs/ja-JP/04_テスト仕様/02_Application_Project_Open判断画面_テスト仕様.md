@@ -502,6 +502,17 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 - C-04：全14コピーの既存56ファイル不変、12プロフィール追加のみ、合計68ファイルを確認。baseline/IT02-projects-after.csv及びbaseline/IT02-case-profiles.csvを保全。C-05：新ビルド・旧証跡の再照合、preparation-C.logに結果を記録。CではGUI起動・Open・Saveを行わない。既存Project/証跡を上書きまたは削除しない。
 - C手順のプロフィール12件は別のTOML解析器でも構文を照合した。Windows PowerShell手順の実行とCの合否は利用者ログ待ち。A/B合格、C/全12実機試行は未完了。IT-01 3/3 PASS、IT-03〜08・Root異常通知・SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+#### 5.2.17 IT-02-00-C合格・R01実機試行準備（2027-01-02）
+
+利用者提示の preparation-C.log を確認し、OPEN-UI-IT-02-00-CをPASSと判定する。検証root IT02-20270102-155635366、固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、§5.2.16のexe/lock SHA-256を維持。
+
+- C-01〜05全PASS。独立Project-A/BとProject-B-R01〜12（14件）を作成、注入前56ファイルは元A/Bのmanifestと一致。C-03の12プロフィールは§5.2.2および固定commitのPROBE-UT-06とcase、kind、reasonの有無と原文、handled、can_open、can_recoverが一致し、書込後に事前算出長・SHA-256の照合を通過した。
+- C-04で既存56ファイル保持、プロフィール12追加のみ、全68ファイル一致。baseline/IT02-projects-before.csv、IT02-projects-after.csv、IT02-case-profiles.csvを後続比較基準として保全した。C-05で元A/B 8・IT-01 projects 19の旧27ファイル、旧/新HEAD・exe・Cargo.lock、新build manifest再照合PASS。A/B/C 3/3準備PASS。実画面12試行の合格を意味しない。
+- 次はOPEN-UI-IT-02-01（R01）。独立processでProject-Aを先に通常Openし、タイトル、Payload saved-A、Open success/attempt 1/1、Fail Open OFF、Registry、resources panelを確認してからProject-B-R01を選ぶ。Application data Converted（handled=false、reason=IT-02: compatibility reason）とConsistentを実AdapterのINSPECT_PROFILE/CHECK_PROFILEで照合する。日本語の定型理由は「Application dataの変換が報告されました。」、原文reasonを通常表示。候補metadata名Project-B・Root全文、続行有効・キャンセル、既定値使用説明・技術詳細・Open不可説明・復旧操作がないことを確認する。
+- R01は続行を押さずキャンセルし、Aの状態・Registry・Panel維持を確認して通常終了。Aの判断前、候補判断画面、取消後を画面証跡とし、AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、候補のINSPECT/CHECKと両PROFILEログ、候補未確定、Application CloseRequested→Project CloseRequested(A)→Closed→Application Closing、ExitCode 0を確認する。旧27ファイル・IT-02全68ファイル・固定ビルドを試行前後で再照合する。
+- R01専用証跡root R01（衝突時は停止）にverification.log、stdout.log、stderr.logを保存し、画面は利用者から提示を受ける。APPDATA/LOCALAPPDATAはIT02のappdata/R01に分離して子processへ渡し、親processの環境変数は復元する。作業ディレクトリはR01。GUI操作と自動照合を区別し、画面・利用者実操作確認までR01全体を合格としない。
+- 今回は準備結果のドキュメント記録とR01実施手順提示のみ。WindowsのR01実行・全IT-02試行未取得。IT-01 3/3 PASS、IT-03〜08・Root異常通知・SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
