@@ -524,6 +524,14 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 - 再試行R01-R1-<日時>は同じfixture・固定exe/lockを使用し、別証跡/APPDATAに分離。System.Diagnostics.Process をProcessStartInfoから直接生成・Startし、Process handleを保持、stdout/stderrを別ファイルへ非同期コピー、WaitForExit後のExitCodeを明示取得する。GUI前に同一捕捉処理でcmdの終了コード0/7を照合し、取得不成立ならGUIを起動しない。再試行でA→B-R01判断→キャンセル→A維持→通常終了、実Event・前後全95ファイル・ハッシュ一致、ExitCode 0を再確認する。画面は再提示を受け、合格確認後R02へ移行する。
 - 今回は初回観測結果と再試行手順の記録のみ。再試行はWindows実機未実施。IT-01 3/3 PASS、IT-02実機0/12（R01保留）、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・自動テスト・CI設定変更なし、develop未マージ。
 
+#### 5.2.19 R01-R1-A終了コード取得自己検証の結果（2027-01-02）
+
+利用者提示の R01-R1-20270102-165842329/verification.log を確認した。直接Process起動によりcmdの実ExitCode 0（PID 75292）、7（PID 76016）の取得・表示は成立したが、呼出側の比較で ExitCode capture self-test failed. により停止した。GUI起動、Project操作、実Applicationの終了コード取得は未実施。R01初回の画面/Event/ファイル保全結果を維持し、R01全体は保留（IT-02実機0/12）。
+
+原因候補はPowerShell関数のsuccess streamへの意図しない出力混入。前回手順ではTaskのGetAwaiter().GetResult()を2回出力抑制せず呼出していたため、実ExitCode以外のオブジェクトが関数戻り値に混入した可能性が高い。ただし実戻り値の件数・型は前回ログから未確認であり、原因確定には診断を要する。
+
+次の R01-R2-A はGUIなしの独立自己検証。前回同様の起動・handle保持・非同期stdout/stderr捕捉で出力抑制なしの戻り値件数/型/値を観測し、抑制あり（2箇所を[void]化）で終了コード0/7がそれぞれInt32 1件だけ返ること、stdout/stderrの内容一致を合格条件とする。日時付き新規証跡に保全、旧R01/R01-R1の結果は上書きしない。GUI再試行は自己検証合格ログ受領後に実施する。製品・example・自動テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |

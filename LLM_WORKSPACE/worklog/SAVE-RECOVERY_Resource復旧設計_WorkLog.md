@@ -792,6 +792,12 @@
 - 次は初回証跡を保持し別日時root R01-R1で再試行。ProcessStartInfo/System.Diagnostics.Process直接起動・handle保持・非同期stdout/stderrコピー・WaitForExit後のExitCode取得。事前にcmdの0/7で同一取得手順を確認し、失敗時GUI起動なし。同じfixture/ビルド、画面、Event、全95ファイル、終了コード0の確認後R02へ進む。再試行は未実施。
 - 今回文書更新のみ。IT-01 3/3 PASS、IT-02 R01保留、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02-R01-R1-A終了コード捕捉の自己検証（2027-01-02）
+
+- R01-R1-20270102-165842329の実ログではcmdのExitCode 0/7取得に成功したが、呼出側比較で停止。GUI未起動・Project操作なし。R01初回の表示/Event/保全条件合格を維持、実Application ExitCode未観測のため実機0/12（R01保留）。
+- 原因候補はPowerShell関数success streamへのTask.GetAwaiter().GetResult()結果混入（2呼出の出力未抑制）。件数・型の実証がないため未確定。テスト仕様§5.2.19へ記録。次はR01-R2-Aのみ、未抑制時の戻り値診断、[void]抑制後の0/7それぞれInt32単一値・stdout/stderr内容照合。別日時rootへ証跡保存。合格確認後にGUI再試行。
+- 今回文書更新のみ。製品・example・テスト・CI設定変更なし、develop未マージ。IT-01 3/3、IT-02以降、Root異常通知、SAVE-RECOVERY残存検証、全体coverage100%未達・MC/DC未計測の状況は不変。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
