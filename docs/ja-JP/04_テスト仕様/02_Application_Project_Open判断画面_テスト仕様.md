@@ -485,6 +485,23 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 - BではAのPASSと旧基準を事前照合し、固定commitから新rootのsource（detached worktree）、target、appdata/Roaming・Localを分離する。旧sourceのGit object storeはfetch/worktree管理情報のみ共有し、旧作業ファイル・旧target・旧lockを変更しない。新sourceでCargo.lockを生成（旧lockを流用しない）、cargo build --locked --example verify_save_recovery --target-dir <新target> を実行する。使用toolchain、HEAD、lockのビルド前後のSHA-256一致、exeのSHA-256、追跡ファイル不変、旧基準再照合を確認し、preparation-B.log、build-head.txt、build-manifest.csvを新rootに保存する。衝突・不一致・ビルド失敗では停止し、既存証跡を上書きしない。
 - Aは合格。B実行結果、C、IT-02全12試行は未取得。GUI起動・profile注入はBでは行わない。IT-01は3/3 PASS維持。製品全体coverage100%未達・MC/DC未計測、IT-03〜08・Root異常通知・SAVE-RECOVERY残存検証は未完了。今回は文書更新とB手順提示のみ、製品・example・テスト・CI設定変更なし、develop未マージ。
 
+#### 5.2.16 IT-02-00-B合格・独立fixture準備（2027-01-02）
+
+利用者提示の preparation-B.log でOPEN-UI-IT-02-00-BをPASSと判定する。§5.2.15の検証root・固定commitを維持。独立sourceのdetached HEAD 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e・作業ツリーclean、rustc/cargo 1.95.0、host x86_64-pc-windows-msvc、LLVM 22.1.2を確認。新規lock生成（470 packages）、cargo build --locked --example verify_save_recovery（dev profile、1m26s）成功、Cargo.lockのビルド前後SHA-256一致、build-head.txtとbuild-manifest.csvの保全を確認した。
+
+| 相対パス | サイズ（byte） | SHA-256 |
+|---|---:|---|
+| source/Cargo.lock | 121691 | C7B163D3FA30928CA96A2D45104A1A5691E25B9A9AC6B357549C8A9D915BE549 |
+| target/debug/examples/verify_save_recovery.exe | 48855040 | 63309D0D1174E8FF8C60F30EE893A0BF00059C747CD74D73A325AC99995F5888 |
+
+旧SR-UI-03-EXIT元A/B 8ファイル、IT-01 projects 19ファイル（計27）ならびに旧HEAD・exe・lockの全比較がビルド前後で一致。旧検証環境の保全を確認した。次のCでは上記新ビルドおよび旧基準を事前/事後に再照合する。
+
+- C-01：A/Bの合格ログ、固定HEAD、build-manifest、旧baseline、検証example非実行を確認。出力先衝突時は停止。
+- C-02：新rootのprojectsに元の正常A/BをそれぞれProject-A/Project-Bとしてコピー、別途Bの独立コピーProject-B-R01〜R12を作成する（計14件、注入前56ファイル）。project.toml内のmetadata名・Root相当の実データ・既存保存情報は編集しない。元A/Bの採取済み基準と全コピーの内容一致を確認し、baseline/IT02-projects-before.csvを保全。
+- C-03：§5.2.2・固定commitのOPEN-UI-PROBE-UT-06に一致する12プロフィールを対応するBのapplication/open_decision_probe.tomlへ追加。caseはOPEN-UI-IT-02-01〜12。reasonありの値は互換性「IT-02: compatibility reason」、整合性「IT-02: consistency reason」、なしはキーを省略する。異常kindのhandled=false、Inconsistentのcan_recover=true、can_openは表の条件どおり。正常kindに異常属性を追加しない。UTF-8 BOMなし・LFでUT-06と同じTOML文字列を用い、各プロフィールの事前算出SHA-256と書込結果を照合する。
+- C-04：全14コピーの既存56ファイル不変、12プロフィール追加のみ、合計68ファイルを確認。baseline/IT02-projects-after.csv及びbaseline/IT02-case-profiles.csvを保全。C-05：新ビルド・旧証跡の再照合、preparation-C.logに結果を記録。CではGUI起動・Open・Saveを行わない。既存Project/証跡を上書きまたは削除しない。
+- C手順のプロフィール12件は別のTOML解析器でも構文を照合した。Windows PowerShell手順の実行とCの合否は利用者ログ待ち。A/B合格、C/全12実機試行は未完了。IT-01 3/3 PASS、IT-03〜08・Root異常通知・SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |

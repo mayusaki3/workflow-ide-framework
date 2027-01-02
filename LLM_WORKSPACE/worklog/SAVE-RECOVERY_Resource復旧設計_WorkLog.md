@@ -771,6 +771,13 @@
 - 次のBは固定commitの独立detached worktree、別target/appdata、新規lock生成後のlocked build、成果物hashと旧証跡再照合。Gitの共有object store/worktree管理情報を除き旧source/target/lock/Projectへ書き込まない。GUI起動・profile注入・CはB合格確認まで実施しない。
 - 今回は文書更新とB手順提示のみ。IT-01 3/3 PASS、IT-02のB/Cと12試行、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02-00-B合格・C独立fixture準備（2027-01-02）
+
+- 利用者提示の preparation-B.log を確認、B-01〜06 PASS。検証rootはIT02-20270102-155635366、固定detached HEAD 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、rustc/cargo 1.95.0（Windows MSVC、LLVM 22.1.2）。新規lock生成・locked example build成功（1m26s）、作業ツリーclean。
+- 新Cargo.lock 121691 byte、SHA-256 C7B163D3FA30928CA96A2D45104A1A5691E25B9A9AC6B357549C8A9D915BE549（ビルド前後一致）。新exe 48855040 byte、SHA-256 63309D0D1174E8FF8C60F30EE893A0BF00059C747CD74D73A325AC99995F5888。旧A/B 8＋IT-01 projects 19ファイルおよび旧HEAD/lock/exeを前後照合し一致。
+- テスト仕様§5.2.16へ結果とC-01〜05手順を記録。元正常A/BとB-R01〜12の独立コピー（14件、56ファイル）を新rootで作成し、固定commit UT-06と一致する12プロフィールのみ追加（68ファイル）。注入前後のmanifest、case/profile hash、旧証跡・新ビルド比較、transcriptを保全する。プロフィール12件のTOML構文を別解析器で確認。CのWindows実行は利用者ログ待ち。
+- A/B PASS、C・IT-02全12実機試行は未完了。GUI起動・Open/SaveはCでは行わない。IT-01 3/3 PASS、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
