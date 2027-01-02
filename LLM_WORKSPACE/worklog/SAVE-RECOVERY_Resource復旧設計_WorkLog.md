@@ -834,6 +834,12 @@
 - テスト仕様§5.2.25へ記録。次のR06はCompatible／Inconsistent reason=None、can_open=true、can_recover=true、handled=false。定型不整合理由のみ、続行有効・取消有効、不可説明・既定値説明・復旧操作等なしを確認。続行せず取消、A維持、実Event・終了コード・全95ファイル照合を採取。固定ビルド/既存R06 profile、検証済みProcess捕捉を使用、証跡分離。
 - 今回文書更新のみ。IT-01 3/3 PASS、IT-02 5/12、R06〜12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02-R06合格・R07不整合続行不可試行準備（2027-01-02）
+
+- R06-20270102-235112415ログ・画面2枚を照合、R06-A〜H PASS。単一Int32、ExitCode 0、Compatible／Inconsistent reason=None（can_open=true、can_recover=true、handled=false）、両PROFILE各1、AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、Lifecycle順序PASS。候補名/Root・定型理由のみ・続行有効/取消・不要表示なし、取消後A状態/Registry/Panel保持。旧27＋新68ファイル、両ビルド・R06 profile前後一致。R06最終PASS、IT-02 6/12。
+- テスト仕様§5.2.26へ記録。次のR07はCompatible／Inconsistent reasonあり、can_open=false、can_recover=true、handled=false。定型不整合理由/原文reason、不可説明、続行無効/取消有効、既定値説明・復旧操作等なしを確認。無効続行の実クリックで無反応・A維持、取消後A維持、手動結果・実Event・終了コード・全95ファイル照合を採取。固定ビルド/既存R07 profile、検証済みProcess捕捉を使用、証跡分離。
+- 今回文書更新のみ。IT-01 3/3 PASS、IT-02 6/12、R07〜12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。
