@@ -560,6 +560,16 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 - A通常Open→B-R03判断→無効の「続行して開く」を実際にクリックし確定されない（判断画面維持、A状態及び1/1維持）ことを確認→キャンセル→A保持→通常終了。クリック実施・反応は画面と利用者確認で記録し、Eventで候補へのOPEN_ATTEMPT/OPEN_SUCCESS/Openedなしを補強する。既存の検証済みProcess捕捉、単一Int32 ExitCode 0、実Adapter結果・Event順序/回数・前後全95ファイル及びビルド比較を維持。別日時証跡・子process専用AppData、旧証跡上書きなし。
 - 今回ドキュメント更新・R03手順提示のみ、R03〜12は未実施。IT-01 3/3 PASS、IT-02 2/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+#### 5.2.23 R03実機合格・R04続行不可試行準備（2027-01-02）
+
+利用者提示の R03-20270102-202706605/verification.log と画面2枚（2027-01-02 202752.webp、202800.webp）及び実操作結果「クリックしたが反応せず、Project-Aが維持された。」を照合した。固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、IT02-20270102-155635366。
+
+- R03-A〜H全合格。戻り値1件・System.Int32・ExitCode 0、候補INSPECT_PROFILE=Incompatible { reason: Some("IT-02: compatibility reason"), handled: false }／CHECK_PROFILE=Consistent、両PROFILE各1。AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、Lifecycle sequence PASS。Registry id_lookup_matches=true・Panel要求対象A。
+- 日本語暗色Themeで候補名Project-B・R03 Root全文、「Application dataに互換性がありません。」、Application reason原文、「このProjectを開くことはできません。」、無効の続行／有効の取消を確認。既定値説明・技術詳細・復旧操作なし。利用者の無効ボタンクリック実操作で反応なし・A保持の確認を得た。取消後もProject-A、saved-A、1/1、Fail Open OFF、Registry resource-18f5719eb06825e4-1、resources/registered.txt維持。
+- 試行前後の旧27＋新68ファイル（95/95）、両HEAD・exe/lock、R03 profile hash一致。OPEN-UI-IT-02-03最終PASS、IT-02 3/12。
+- 次はOPEN-UI-IT-02-04（R04）：Incompatible { reason: None, handled: false }／Consistent、続行不可。R04 profile SHA-256 64C4FB9DD725E2C6E369DFA6347A3C4FD4BC96D225EBC514EC9011E8EF5F042A。R03からApplication追加reasonがなくなること、定型理由・不可説明・続行無効・取消有効、候補metadata名/Root、追加理由・空欄ラベル・既定値説明・技術詳細・復旧操作なしを確認する。A→R04判断→無効続行をクリックし無反応/A維持→取消→A維持→通常終了。実操作報告と画面、実Adapter/Event、単一Int32 ExitCode 0、前後全95ファイル・固定ビルド照合を採取。別日時root・子process専用AppData、旧証跡上書きなし。
+- 今回ドキュメント更新・R04手順提示のみ、R04〜12未実施。IT-01 3/3 PASS、IT-02 3/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
