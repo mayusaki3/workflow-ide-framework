@@ -804,6 +804,12 @@
 - テスト仕様§5.2.20へ記録。次のR01-R2-Bは合格済み自己検証・固定HEAD/ビルド/既存fixtureを使い、別日時root・子process専用AppDataでGUI再実施。実ExitCode 0/単一Int32、画面、両PROFILE、Event、全95ファイルの前後照合を確認。初回・R1・R2-A証跡保全。実機R01合格確認後にR02へ移行。
 - 今回は自己検証のみ合格、実機R01保留（IT-02 0/12）、IT-01 3/3 PASS、残課題・coverage状況不変。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+## Open判断画面 IT-02-R01最終合格・R02試行準備（2027-01-02）
+
+- R01-R2-B-20270102-194832892ログおよび画面2枚を照合、01〜07全条件合格。戻り値1件・System.Int32・実ExitCode 0。候補Converted/Consistent（互換性reasonあり）両PROFILE各1、AのみOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0、終了Lifecycle順序PASS。画面の候補名・Root・理由・操作・取消後Aの状態/Registry/Panel保持一致。旧27＋新68ファイル、両ビルド及びR01 profile前後一致。初回および自己検証各証跡保全。
+- テスト仕様§5.2.21へ記録。R01最終PASS、IT-02 1/12。次はR02（Converted reason=None、Consistent、続行可）。定型理由のみ・不要表示なし・A保持・取消の確認。固定ビルド/準備済みR02 profile、実証済み終了コード取得手順を使用し別証跡rootに実機結果を保全。
+- 今回文書更新のみ。IT-01 3/3 PASS、IT-02 R02〜12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

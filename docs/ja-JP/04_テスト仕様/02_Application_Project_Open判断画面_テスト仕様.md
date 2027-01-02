@@ -540,6 +540,16 @@ stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--no
 
 今回R01-R2-AのみPASS。実Applicationの終了コード・再試行画面は未取得、IT-02実機0/12（R01保留）。IT-01 3/3 PASS、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証、全体coverage100%未達・MC/DC未計測は維持。製品・example・テスト・CI設定変更なし、develop未マージ。
 
+#### 5.2.21 R01実機最終合格・R02試行準備（2027-01-02）
+
+利用者提示の R01-R2-B-20270102-194832892/verification.log と画面2枚（2027-01-02 194922.webp、194933.webp）を照合した。固定commit 4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e、IT02-20270102-155635366。
+
+- R01-R2-B-01〜07全合格。自己検証PASS、実Applicationの関数戻り値1件・System.Int32・ExitCode 0を確認。候補の実INSPECT_PROFILE=Converted（reason=Some("IT-02: compatibility reason"), handled=false）、CHECK_PROFILE=Consistent各1、AのOPEN_ATTEMPT/OPEN_SUCCESS/Opened各1、SAVE/OPEN_FAILED 0。Application CloseRequested→Project CloseRequested(A、saved-A、1/1)→Closed→Application Closing。Lifecycle sequence PASS。
+- 日本語暗色Themeの判断画面で候補metadata名Project-B・R01 Root全文・変換定型理由と原文reason・続行有効/キャンセル、不要な理由/詳細/復旧操作なし。取消後Project-A、saved-A、1/1、Fail Open OFF、Registry resource-18f5719eb06825e4-1、resources/registered.txtが維持。Registryログid_lookup_matches=true、Panel要求対象A。初回の判断前画面を含む証跡も保全。
+- 旧27＋新68ファイル（95/95）、両HEAD・exe/lock・R01 profile hashが前後一致。初回のExitCode欠落、「R1」の自己検証停止と「R2-A」の修正実証を不採用/補助試行として保全し、R01-R2-Bを採用。OPEN-UI-IT-02-01（R01）最終PASS、IT-02 1/12、R02〜12未実施。
+- 次はOPEN-UI-IT-02-02（R02）：Converted { reason: None, handled: false }／Consistent。R02 profile SHA-256 FC4816EF8DA60F1EF72382E67B8D0729431020D518ECEA20D1E078C25F1E276F。変換定型理由のみ、Application追加理由・空欄ラベル・Framework既定値説明・技術詳細・Open不可説明・復旧操作なし、候補名Project-B・Root全文、続行有効/キャンセル。A通常Open→B-R02判断→キャンセル→A維持→終了。実証済みR01-R2-Bの直接Process/単一Int32取得、実Eventと候補profile、旧27＋新68ファイル・固定ビルド前後比較を再利用し、別証跡/子process専用appdataに保存する。R02実機ログ・画面取得後に次へ進む。
+- 今回はドキュメント更新とR02手順提示のみ。IT-01 3/3 PASS、IT-02 1/12、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、全体coverage100%未達・MC/DC未計測。製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
