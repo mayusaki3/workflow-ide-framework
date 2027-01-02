@@ -355,6 +355,22 @@ rustc 1.101.0、LLVM 23.1.8、cargo-llvm-cov 0.9.4。追加reportの実ジョブ
 
 今回はドキュメントのみ更新。製品コード、example、既存テスト、CI設定およびdevelopを変更しない。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了。
 
+#### 5.2.10 分岐計測方針承認・nightly隔離CI job配置（2027-01-02）
+
+利用者承認に基づき、§5.2.9の分岐計測案を採用。基準PR #8 HEAD `ccbb99d2fc380768cfb2754d7705d622bf7e980e`。従来stableの `.github/workflows/open-commit-coverage.yml` の `coverage` jobおよび両report・artifactを変更せず、同workflowに独立のLinux job `probe_branch_coverage` を追加する。従来と同じPRブランチ条件・Linux依存を使用するが、checkoutはPR head SHA（手動実行ではgithub.sha）を明示して対象ソースを固定し、nightly toolchain・llvm-tools-previewは別runnerで導入する。cargo-llvm-cov 0.9.4を明示指定し、最新nightlyの実際のrustc/Cargo/LLVMバージョン・コミットとCargo.lockのSHA-256をログ・テキストに記録する（nightlyの日付は初回計測で確定、stableの計測とは区別する）。
+
+- 計測コマンド：`cargo +nightly llvm-cov --example verify_save_recovery --all-features --locked --branch --no-report -- --nocapture`。先行配置済みOPEN-UI-PROBE-UT-01〜14の実行のみを指定し、nocaptureで133条件の個別結果も確認できるようにする。既存all-targetsの421件の実行は従来stable jobで継続。
+- 同じnightly計測データから `cargo +nightly llvm-cov report --branch --include-examples` を使用し、missing lines付き集計、JSON、実行回数付き詳細テキスト（`--text`）を出力する。工具の [v0.9.4 README](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.4/README.md) および [report実装](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.4/src/report.rs) でnightly要件・example除外解除・text reportに `-show-branches=count` が使用されることを確認した。
+- 独立artifact `open-decision-probe-branch-coverage`（`coverage-branch-toolchain.txt`、`coverage-branch-summary.txt`、`coverage-branch.json`、`coverage-branch-detail.txt`）へ保存する。対象新規moduleの分岐総数・実行済数・未網羅箇所を特定し、従来stable report合計やexample全体とは区別する。
+
+| 検証番号 | 確認条件 |
+|---|---|
+| OPEN-UI-PROBE-COV-04 | 独立nightly jobが実際のtoolchainと対象HEAD/Cargo.lockを記録し、PROBE-UT-01〜14、全133条件を実行して合格。従来stable計測・回帰テストにも変更なし |
+| OPEN-UI-PROBE-COV-05 | 対象moduleのbranch分母・実行回数が取得できること、summary/JSON/詳細テキストの独立artifact生成。0/0や対象不在、工具・コンパイルエラーは未計測または計測失敗とし、合格としない |
+| OPEN-UI-PROBE-COV-06 | 対象moduleのbranch未網羅数0で100%なら分岐指標合格。不足があれば具体的な未網羅箇所を特定し、新規番号付き補完テストの設計・承認を先行 |
+
+`--branch` はunstableであるため、現段階では工具の実動作・分岐数・合否を未確認とする。MC/DCは独立指標で今回計測しない。既存stableの追加moduleのRegions/Functions/Lines各100%達成は維持するが、製品全体の100%要求は未達。今回はCI設定・記録のみ変更し、製品・example・テスト・公開API・依存・旧証跡を変更しない。実機IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証は未完了、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
