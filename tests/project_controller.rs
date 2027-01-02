@@ -11,6 +11,16 @@ use workflow_ide_framework::{
 struct App;
 impl ApplicationProjectAdapter for App {
     type Error = &'static str;
+
+    /// This fixture or sample has no editable Application payload to activate.
+    fn open_project_data(
+        &mut self,
+        _project_root: &ProjectContext,
+        _data_context: &ProjectContext,
+        _stored_data_version: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
     fn initialize_project(&mut self, _context: &ProjectContext) -> Result<(), Self::Error> {
         Ok(())
     }
@@ -576,7 +586,7 @@ fn controller_open_rejects_corrupt_generation_pointer_without_legacy_fallback() 
     let mut controller = ProjectController::new("org.test", "Test");
     let mut app = App;
     assert!(matches!(
-        controller.open(context, &mut app),
+        controller.open(context, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(!controller.is_open());

@@ -150,6 +150,14 @@ Resource stateとWatcher status、Resource Root statusを分離する。Watcher 
 
 Framework initiated operationのeventはPending Operationと相関させ、単純な時間windowだけで無視しない。
 
+### Watcherの停止境界
+
+ProjectDirectoryWatcherはインスタンス単位で更新通知の有効期間を管理する。通常のOS通知は稼働中のみ、既存のProjectPanelRefreshHandleへ集約する。Watcherの破棄完了後は、OS側またはコールバック側で遅延した通知から新たな更新要求を発行してはならない。
+
+通知可否の判定と更新要求の発行、および停止の確定を同じ同期境界に置く。停止時にOSの通知処理完了を待つためのsleep・polling・再試行は追加しない。共有RefreshHandleに既に登録された要求をWatcherの停止処理から消去してはならない（別の通知元の要求を含むため）。
+
+実装はWatcher固有の非公開な通知受付状態に限定する。既存のProject lifecycle、Root異常判定、Resource状態、通知の集約方式、Public APIを変更しない。新しいWatcherは旧Watcherとは独立して通知できる。
+
 ## 13. Panel Layout
 
 LayoutはPanelとPanelContainerの再帰treeとする。v0.1.0のContainerはHorizontal / Vertical / Tabsを扱う。

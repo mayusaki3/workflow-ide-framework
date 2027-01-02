@@ -501,6 +501,16 @@ struct GenerationInspector {
 impl workflow_ide_framework::project_adapter::ApplicationProjectAdapter for GenerationInspector {
     type Error = &'static str;
 
+    /// This fixture or sample has no editable Application payload to activate.
+    fn open_project_data(
+        &mut self,
+        _project_root: &ProjectContext,
+        _data_context: &ProjectContext,
+        _stored_data_version: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
     fn initialize_project(&mut self, _: &ProjectContext) -> Result<(), Self::Error> {
         Ok(())
     }
@@ -704,7 +714,7 @@ fn controller_opens_clean_generation_and_never_uses_legacy_save() {
     };
     let mut controller = ProjectController::new("org.example.open", "Open App");
     assert_eq!(
-        controller.open(context.clone(), &mut app),
+        controller.open(context.clone(), &mut app, false),
         ProjectCommandResult::Completed
     );
     assert!(app.called);
@@ -752,7 +762,7 @@ fn controller_generation_open_rejects_unsupported_and_preserves_current_session(
         called: false,
     };
     assert!(matches!(
-        controller.open(context, &mut app),
+        controller.open(context, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(!controller.is_open());
@@ -775,7 +785,7 @@ fn accept_open_rejects_fabricated_generation_result() {
     result.project_file.project.save_id = "forged".into();
     let mut controller = ProjectController::new("org.example.open", "Open App");
     assert!(matches!(
-        controller.accept_open(context, result),
+        controller.accept_open(context, result, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(!controller.is_open());
@@ -796,7 +806,7 @@ fn controller_rejects_untrusted_but_authentic_generation_result() {
         .unwrap();
     let mut controller = ProjectController::new("org.example.open", "Open App");
     assert!(matches!(
-        controller.accept_open(context, result),
+        controller.accept_open(context, result, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(!controller.is_open());
@@ -820,11 +830,11 @@ fn generation_authorization_is_consumed_after_rejected_result() {
     let mut controller = ProjectController::new("org.example.open", "Open App");
     // A directly supplied result must not establish authorization.
     assert!(matches!(
-        controller.accept_open(context.clone(), forged),
+        controller.accept_open(context.clone(), forged, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(matches!(
-        controller.accept_open(context.clone(), valid),
+        controller.accept_open(context.clone(), valid, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(!controller.is_open());
@@ -846,11 +856,11 @@ fn generation_open_failure_invalidates_previous_authorization() {
     let mut controller = ProjectController::new("org.example.open", "Open App");
     let missing = ProjectContext::new(root.join("nonexistent"));
     assert!(matches!(
-        controller.open(missing, &mut app),
+        controller.open(missing, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(matches!(
-        controller.accept_open(context, result),
+        controller.accept_open(context, result, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(!controller.is_open());
@@ -874,7 +884,7 @@ fn generation_open_rejects_changed_committed_snapshot() {
     )
     .unwrap();
     assert!(matches!(
-        controller.open(context, &mut app),
+        controller.open(context, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(!controller.is_open());
@@ -906,16 +916,16 @@ fn generation_decision_acceptance_is_one_shot() {
         called: false,
     };
     let mut controller = ProjectController::new("org.example.open", "Open App");
-    let result = match controller.open(context.clone(), &mut app) {
+    let result = match controller.open(context.clone(), &mut app, false) {
         ProjectCommandResult::NeedsOpenDecision(result) => result,
         other => panic!("expected decision, got {other:?}"),
     };
     assert_eq!(
-        controller.accept_open(context.clone(), result.clone()),
+        controller.accept_open(context.clone(), result.clone(), &mut app, false),
         ProjectCommandResult::Completed
     );
     assert!(matches!(
-        controller.accept_open(context, result),
+        controller.accept_open(context, result, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     fs::remove_dir_all(root).unwrap();
@@ -931,7 +941,7 @@ fn generation_decision_rejects_application_mutation_after_inspection() {
         called: false,
     };
     let mut controller = ProjectController::new("org.example.open", "Open App");
-    let result = match controller.open(context.clone(), &mut app) {
+    let result = match controller.open(context.clone(), &mut app, false) {
         ProjectCommandResult::NeedsOpenDecision(result) => result,
         other => panic!("expected decision, got {other:?}"),
     };
@@ -943,7 +953,7 @@ fn generation_decision_rejects_application_mutation_after_inspection() {
     )
     .unwrap();
     assert!(matches!(
-        controller.accept_open(context, result),
+        controller.accept_open(context, result, &mut app, false),
         ProjectCommandResult::Failed(_)
     ));
     assert!(!controller.is_open());

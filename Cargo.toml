@@ -37,6 +37,11 @@ path = "examples/sample_application.rs"
 name = "sample_minimum_application"
 path = "examples/sample_minimum_application.rs"
 
+# Manual SAVE-RECOVERY host verification (not a Consumer-facing sample).
+[[example]]
+name = "verify_save_recovery"
+path = "examples/verify_save_recovery.rs"
+
 # Development / regression examples. These are retained for v0.1.0
 # verification history and are not the primary Consumer-facing samples.
 [[example]]

@@ -12,6 +12,16 @@ struct MinimumProjectAdapter;
 impl ApplicationProjectAdapter for MinimumProjectAdapter {
     type Error = std::io::Error;
 
+    /// This fixture or sample has no editable Application payload to activate.
+    fn open_project_data(
+        &mut self,
+        _project_root: &ProjectContext,
+        _data_context: &ProjectContext,
+        _stored_data_version: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
     fn initialize_project(&mut self, context: &ProjectContext) -> Result<(), Self::Error> {
         std::fs::create_dir_all(context.application_directory())
     }

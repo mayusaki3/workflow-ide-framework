@@ -190,6 +190,28 @@ Openでは`project.toml`を先に読み、Project formatとApplication IDを検�
 
 Kairi管理状態の欠損・不整合、Application dataの変換・非互換・不整合、未完了のResource operation等により利用者判断が必要な場合は、Openを即時完了せず判断可能な状態を上位UIへ返す。
 
+**Open判断画面**
+
+KairiはOpenに利用者判断が必要な場合、標準のOpen判断画面を表示する。
+
+| 要件番号 | 要件 |
+|---|---|
+| OPEN-UI-REQ-01 | Open対象の候補Project名を表示する。 |
+| OPEN-UI-REQ-02 | Open対象の候補Project Rootのフルパスを表示する。 |
+| OPEN-UI-REQ-03 | 利用者判断が必要となった具体的な理由を表示する。 |
+| OPEN-UI-REQ-04 | 複数の判断理由が存在する場合はすべて表示する。 |
+| OPEN-UI-REQ-05 | Open不可の場合はその理由を明示し、続行操作を無効化する。 |
+| OPEN-UI-REQ-06 | 日本語・英語の既存多言語化機構に対応する。 |
+| OPEN-UI-REQ-07 | 既存のOpen判定、取消、Dirty確認およびApplication終了処理を変更しない。 |
+
+表示情報はCurrent Projectではなく、検査済みの候補Projectから取得する。判断理由はFramework設定、Application data、Resource操作の順に示す。Applicationから提供された詳細理由は通常表示に含め、理由が提供されていない場合も共通説明を表示する。
+
+続行可否は既存のOpen可能条件に従い、表示処理独自の判定を設けない。続行操作の表示文言は「続行して開く」とする。Framework設定に復旧用の既定値を使用する場合は、続行時に使用することを判断理由の中で明示する。Open不可の場合もすべての判断理由を確認でき、キャンセル操作は有効とする。
+
+Save ID不一致時は通常表示に不一致の説明を示し、利用者が展開できる詳細表示にProject Save IDとFramework Save IDを示す。Framework設定内容異常およびResource操作の技術的詳細も同様に、詳細情報がある場合に展開可能とする。詳細表示は初期状態で折りたたみ、永続化せず、Open可否や操作処理に影響させない。利用者判断に必要な説明を詳細表示だけに置かない。
+
+表示によって候補Projectを確定せず、保存済みデータまたはCurrent Projectの状態を変更しない。表示設計の詳細は[Application / Project Open判断画面 表示設計](02_Application_Project_Open判断画面_表示設計.md)を参照する。
+
 Current Projectが存在する場合は§2.10の共通dirty confirmationを適用する。旧Projectを先にCloseせず、検査・利用者判断・新Projectの確定に必要な処理が成立するまで旧Projectのmetadata、Framework管理状態、Application管理状態、Resource Registry、未保存変更およびDirtyを維持する。
 
 必要な利用者承認を得てOpen可能条件を満たした後、次の順序で確定する。

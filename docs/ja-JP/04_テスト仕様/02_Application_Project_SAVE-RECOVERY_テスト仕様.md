@@ -34,9 +34,9 @@ Closeせずmetadata、Framework状態、Registry、Application状態、未保存
 
 `open_project_data()`は全検査・必要な承認・Framework候補構築成立後に1回だけ呼び出す。通常保存ではRootとdata_contextが同一、保存世代方式ではRootと検証済みgenerationのdata_contextを区別し、保存済みversion（設定あり／なし）を渡す。検査・候補構築・世代検証失敗、判断待ち、取消では呼び出さない。Adapter失敗時は旧metadata・session・Registry・Framework設定・Application編集・Dirty・保存済みデータを維持する。成功時はApplicationとFrameworkの両状態を切り替えてOpened通知可能となる。変換が必要な場合も承認範囲内のメモリ上の変換に限り、保存済みデータを変更しない。
 
-### テストコード対応（実装前）
+### テストコード対応
 
-Open確定契約の先行テストは `tests/pending/project_open_commit.rs` に配置する。新必須Adapter methodおよびControllerのDirty承認引数を前提とするため、製品実装前にはCargoの自動検出対象に含めない。製品実装時に `tests/project_open_commit.rs` へ移し、既存テストと共に実行する。
+Open確定契約のテストは `tests/project_open_commit.rs` に配置し、新必須Adapter methodおよびControllerのDirty承認引数を使用する。Cargoの自動検出対象として既存テストと共に実行する。
 
 | テスト番号（SAVE-RECOVERY-UT-SPEC-02-001の枝番） | 検証内容 |
 |---|---|
@@ -56,8 +56,23 @@ Open確定契約の先行テストは `tests/pending/project_open_commit.rs` に
 | 14 | 不整合候補のOpen可否（can_open true／false） |
 | 15 | Rootがディレクトリでない場合のOpen失敗・状態保持 |
 | 16 | Root消失・欠落なしのSave As救出成功／失敗と再Open |
+| 17 | 検査済み候補のRoot／結果改変を拒否し、失敗した確定権の再利用を拒否 |
+| 18 | 判断待ち中の通常保存metadata変更／消失による確定拒否 |
+| 19 | 同一内容でも別の確定世代に変更された場合の確定拒否 |
+| 20 | 判断待ち中の確定世代pointer消失／不正化による確定拒否 |
+| 21 | 保存世代のApplication互換性・整合性が成立しない場合のOpen拒否 |
+| 22 | 検査済みOpen候補の明示取消による確定権の無効化 |
 
 上記はController・Adapter境界の先行テストである。15はディレクトリ種別異常の検証であり、OS権限によるアクセス不能通知の検証を代替しない。16は欠落がないSave AsのController境界に限定する。UIでの取消、Root異常通知、Watcher／Openedを含む実連携、欠落を伴うSave Asの同意および残存分岐の網羅確認は別途必要であり、本一覧のみで合格とはしない。
+
+### 残存経路の検証方法
+
+- 21：既存の保存世代用テストAdapterで非互換・変換済み・不整合の結果を個別に返す。旧Project、全ownerのDirty、Registry、Application編集、保存済みファイルを保持し、確定API未呼出で拒否することを確認する。既存の保存世代Open条件を変更しない。
+- 22：crate内の単体テストで実際のOpen判断待ち候補を生成して `discard_pending_open` を呼び、旧状態を保持し、取消済み候補のaccept_openが拒否されることを確認する。再検査後の正規Openは許可されることも確認する。Public APIは追加しない。実際のUI取消とOpened通知抑止はIT-SPEC-001/001-02で別に検証する。
+- 保存形式検出と確定世代再取得の間だけで発生するpointer消失は、現行コードに同期点がないため通常の自動テストで決定的に再現できない。既存の20は判断待ち中の消失を対象とし、この経路の代替ではない。デバッガ等で当該位置を停止させ、隔離した検証Projectでpointerを消失させて失敗・旧状態保持を確認する。計測付き実行で未実行行が解消されたかは別に確認する。
+- UIによる承認・取消、イベント・Watcher・Workspace境界の実連携は既存のIT-SPEC-001/001-01〜06で確認する。実機結果だけで未計測の単体カバレッジを合格扱いしない。
+
+21は `tests/project_open_commit.rs`、22は `src/lib.rs` の `#[cfg(test)]` 内に配置した。22は同一Rootの実保存済みProjectで取消、再確定拒否、再検査後の正規Openを検証する。3 OSで21・22が合格したことをCI run 50828804628で確認済み。coverage run 50828804627も成功した。ただしカバレッジ100%条件は未達であり、維持する。
 
 ## SAVE-RECOVERY-UT-SPEC-02-002 復旧対象の判定
 <!-- hldocs:sec_id=sec_f8ef31fd51c296a4f223131b -->
