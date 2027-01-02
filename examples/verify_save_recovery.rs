@@ -25,6 +25,9 @@ use workflow_ide_framework::{
     status::{StatusHandle, StatusItem},
 };
 
+#[path = "verify_save_recovery/open_decision_probe.rs"]
+mod open_decision_probe;
+
 const PAYLOAD: &str = "payload.txt";
 const REGISTERED: &str = "registered.txt";
 const PANEL: &str = "verify.resources";
@@ -116,7 +119,7 @@ impl ApplicationProjectAdapter for ProbeAdapter {
     ) -> io::Result<ProjectDataCompatibility> {
         println!("SR-UI-03 INSPECT root={:?}", context.root());
         read_payload(context)?;
-        Ok(ProjectDataCompatibility::Compatible)
+        open_decision_probe::inspect_compatibility(context)
     }
 
     /// Verify readable, nonempty payload before activation.
@@ -126,7 +129,7 @@ impl ApplicationProjectAdapter for ProbeAdapter {
     ) -> io::Result<ProjectDataConsistency> {
         println!("SR-UI-03 CHECK root={:?}", context.root());
         read_payload(context)?;
-        Ok(ProjectDataConsistency::Consistent)
+        open_decision_probe::check_consistency(context)
     }
 
     /// Count attempts; replace active payload only after a successful read.

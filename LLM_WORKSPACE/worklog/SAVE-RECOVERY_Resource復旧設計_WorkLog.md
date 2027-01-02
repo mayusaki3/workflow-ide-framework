@@ -709,6 +709,12 @@
 - Clippy PASS、fmtは新規テストのみ23 hunk FAIL。実CIのrustfmt差分の全hunkを元ソースと照合し適用。テスト条件・期待値・番号、製品コード・example Adapter実装不変。テスト仕様§5.2.5へ記録。整形後再CI待ち、coverage report未生成。100%未達・分岐未計測維持。
 - 次工程は整形後のRED再現確認と利用者承認後の検証用Adapter実装。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持。
 
+## Open判断画面 IT-02 先行RED再確認・検証用Adapter実装（2027-01-02）
+
+- 基準HEAD `23b8cef024a6a842bf8d2aa7a09faef2ca86bb1d` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53245720550) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53245720518) を確認。fmt・Clippy PASS、Windows/Linux/macOS/coverage各既存407/407 PASS、PROBE-UT 5 PASS/9 RED、133条件24 PASS/109 RED。4ログでRED ID集合一致、前回と同じ番号・不合格内訳。fixture・状態/ファイル比較・コンパイル失敗なし。coverage report未生成。
+- 利用者承認後、`examples/verify_save_recovery/open_decision_probe.rs` に任意の検証用TOMLプロフィール読取・厳密な型/属性検証・公開互換性/整合性enumのマッピングを実装。既存exampleのinspect/checkから既存payload検査の後に呼出す。両軸は都度検証し、case/reason原文・元io error kindと原因を維持する。プロフィールなしは従来経路。有効プロフィール時にINSPECT_PROFILE/CHECK_PROFILEでcase・候補Root・実返却値をログ化する。
+- テスト仕様§5.2.6へ記録。製品コード、公開API、先行テスト、既存Open/Save処理、依存・CI・Localization・旧実機証跡は変更しない。実装後のRustコンパイル・fmt/Clippy・GREEN・coverageは未確認。次工程はCI確認とカバレッジ不足の特定。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%未達・branch未計測、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

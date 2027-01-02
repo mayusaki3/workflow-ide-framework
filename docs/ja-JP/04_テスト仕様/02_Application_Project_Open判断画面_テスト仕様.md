@@ -256,6 +256,28 @@ Clippy (164887958320) PASS。fmt (164887958795) は新規テストコードの�
 
 coverage jobは9 REDにより計測ステップで停止し、report生成・upload未実施。全体100%未達とbranch未計測を維持。整形後CIでfmt/Clippyと同じRED・既存407件PASSを確認し、利用者承認後にexample Adapterを実装する。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証は未完了、develop未マージ。
 
+#### 5.2.6 整形後の先行RED再確認・検証用Adapter実装（2027-01-02）
+
+整形後の基準コミット `23b8cef024a6a842bf8d2aa7a09faef2ca86bb1d` の [Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53245720550) と [Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53245720518) の実ジョブログを確認した。
+
+| 環境（job ID） | 既存テスト | PROBE-UT PASS | PROBE-UT RED |
+|---|---:|---:|---:|
+| Windows (164891149759) | 407/407 | 5/14 | 9/14 |
+| Linux (164891149772) | 407/407 | 5/14 | 9/14 |
+| macOS (164891149860) | 407/407 | 5/14 | 9/14 |
+| coverage (164891149288) | 407/407 | 5/14 | 9/14 |
+
+fmt (164891149529)・Clippy (164891149807) はPASS。全4ログでRED 109 subcase IDの集合が一致し、前回のテスト番号・不合格内訳と同じ結果となった（24 PASS/109 RED、計133条件）。既存テスト・fixture構築・状態/バイト比較・コンパイルの失敗なし。coverage reportはREDにより未生成。全体100%未達・branch未計測を維持する。
+
+利用者承認を受け、§5.2.1・§5.2.3に沿って検証用exampleの実装を行った。
+
+- `examples/verify_save_recovery.rs` のprivate module `verify_save_recovery/open_decision_probe.rs` に、既存serde/tomlによる型付きstrict schema、kind固有の属性検証、公開enumへの変換、読取・エラー処理を実装。TOMLの型エラーで原因の属性を特定しやすくするため、各軸の型付き入力とkindに応じた必須・禁止属性の検証を分離した。caseとreasonの文字列は変換しない。両軸の検証を毎回行う。
+- 既存inspect/checkのpayload検査・元ログを維持し、それぞれの正常固定返却値のみprivate module経由の実際の判定に置換。プロフィール不存在のみ従来の正常判定。その他の読取失敗は元io kind保持、解析・スキーマ異常はInvalidDataとし、パスと原因を含める。
+- 有効プロフィール時の `SR-UI-03 INSPECT_PROFILE`／`CHECK_PROFILE` にcase・候補Root・返却する公開enumのDebug値（reason・flagsを含む）を記録する。検査は読取専用で、キャッシュ、実変換・実復旧、状態/ファイル書込、Event発行を追加しない。
+- 先行テスト条件・番号、既存Open/Save等、製品コード、公開API、Cargo.toml、Localization、CI設定、IT-01の旧実機証跡は変更しない。
+
+実装後のRustコンパイル、fmt/Clippy、単体テストGREEN、coverage計測は未確認（作業環境にRust toolchainなし）。次工程は全421テストおよび133 subcaseの合格、追加example処理のカバレッジの確認（不足は別番号で補完）とする。IT-02の12実機試行はCI確認後に進む。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%要求は未完了。develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
