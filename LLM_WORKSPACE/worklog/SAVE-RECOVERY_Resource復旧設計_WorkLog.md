@@ -715,6 +715,12 @@
 - 利用者承認後、`examples/verify_save_recovery/open_decision_probe.rs` に任意の検証用TOMLプロフィール読取・厳密な型/属性検証・公開互換性/整合性enumのマッピングを実装。既存exampleのinspect/checkから既存payload検査の後に呼出す。両軸は都度検証し、case/reason原文・元io error kindと原因を維持する。プロフィールなしは従来経路。有効プロフィール時にINSPECT_PROFILE/CHECK_PROFILEでcase・候補Root・実返却値をログ化する。
 - テスト仕様§5.2.6へ記録。製品コード、公開API、先行テスト、既存Open/Save処理、依存・CI・Localization・旧実機証跡は変更しない。実装後のRustコンパイル・fmt/Clippy・GREEN・coverageは未確認。次工程はCI確認とカバレッジ不足の特定。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%未達・branch未計測、develop未マージ。
 
+## Open判断画面 IT-02 検証用Adapter実装後GREEN・coverage確認（2027-01-02）
+
+- `b3eb193873358ff95dd1116b35a207d742f4c0ab` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53248465664) と [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53248465653) の全job成功を確認。Windows/Linux/macOS/coverageの実ログ各421/421 PASS、既存407、PROBE-UT-01〜14全件。133 subcaseは各番号の集約assert合格によりPASS（成功時の個別ログは省略）。失敗・ignored 0、fmt・Clippy PASS。
+- 既存reportはRegions 52.57%（5987/11388）、Functions 57.84%（697/1205）、Lines 55.46%（6648/11986）、Branches 0/0未計測。JSON artifact 18445995739 upload成功。exampleのテストは実行されているがreport対象からexamplesが除外されている。cargo-llvm-cov v0.9.4の既定除外と `--include-examples` を公式READMEで確認。追加実装のcoverageは未計測であり100%合格とは扱わない。
+- テスト仕様§5.2.7に記録、次工程は既存reportを維持したCIのexample追加report（A案・推奨）またはWindows隔離計測（B案）の承認。Branchの計測可否・不足テストは別工程。今回ドキュメントのみ変更。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%未達、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

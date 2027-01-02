@@ -278,6 +278,37 @@ fmt (164891149529)・Clippy (164891149807) はPASS。全4ログでRED 109 subcas
 
 実装後のRustコンパイル、fmt/Clippy、単体テストGREEN、coverage計測は未確認（作業環境にRust toolchainなし）。次工程は全421テストおよび133 subcaseの合格、追加example処理のカバレッジの確認（不足は別番号で補完）とする。IT-02の12実機試行はCI確認後に進む。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%要求は未完了。develop未マージ。
 
+#### 5.2.7 検証用Adapter実装後のGREEN・カバレッジ確認（2027-01-02）
+
+対象コミット `b3eb193873358ff95dd1116b35a207d742f4c0ab` の [Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53248465664) と [Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53248465653)（全job成功）を確認し、実ジョブログの全test resultとOPEN-UI-PROBE-UT-01〜14を照合した。
+
+| 環境（job ID） | 既存テスト | PROBE-UT | 合計 |
+|---|---:|---:|---:|
+| Windows (164899964056) | 407/407 | 14/14 | 421/421 |
+| Linux (164899964068) | 407/407 | 14/14 | 421/421 |
+| macOS (164899964101) | 407/407 | 14/14 | 421/421 |
+| coverage (164899963785) | 407/407 | 14/14 | 421/421 |
+
+fmt (164899964091) とClippy (164899963854) PASS。全4ログで失敗・ignoredは0、全14番号の実行と成功を確認。先行REDの109条件を含む133条件は各番号の全subcaseを実行し失敗を集約するテスト実装の合格からPASSと判定する（成功時の標準出力は通常のcargo testにより省略されるため、133個の個別PASSログを直接採取したわけではない）。
+
+coverage jobはrustc 1.101.0、LLVM 23.1.8、cargo-llvm-cov 0.9.4。 `cargo llvm-cov --all-targets --all-features --no-report` がexampleの14テストも実行した。通常のreport結果は以下のとおり。
+
+| 指標 | 実行/全数 | カバレッジ |
+|---|---:|---:|
+| Regions | 5987/11388 | 52.57% |
+| Functions | 697/1205 | 57.84% |
+| Lines | 6648/11986 | 55.46% |
+| Branches | 0/0 | 未計測 |
+
+JSONのartifact `open-commit-coverage`（18445995739）は生成・upload成功。通常のreportのファイル別行に `examples/verify_save_recovery.rs` および `examples/verify_save_recovery/open_decision_probe.rs` が存在しない。exampleの実行とcoverage集計対象を区別する。現行工具の [v0.9.4 README（Exclude file from coverage）](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.4/README.md#exclude-file-from-coverage) は既定でexamplesディレクトリを除外し、`--include-examples` で除外解除できると明記。したがって上の数値を追加実装のcoverageとはみなさない。追加処理の関数・行・region coverageは未計測、分岐も未計測であり100%合格は未確定。
+
+**次工程案（承認待ち）**：
+
+- A案（推奨）：既存のcoverage workflowの計測と従来reportを維持し、同じ計測データから `cargo llvm-cov report --include-examples --show-missing-lines` と `cargo llvm-cov report --include-examples --json --output-path coverage-with-examples.json` の別reportを出力・保全する。該当moduleのファイル別関数・行・regionの分母と未実行箇所を確認し、example本体の既存GUI処理全体のcoverageとは区別する。分岐は既存stable計測と混同せず、実際の計測可否・方法を別途確定する（工具の `--branch` はunstable）。不足が判明した場合は追加の番号付きテストを設計・承認してから配置する。
+- B案：既存workflowは変更せず、別の隔離Windows検証環境でexample明示実行と `--include-examples` を使用した追加計測を行う。旧IT-01のsource、target、exe、比較基準・証跡を上書きしない。
+
+この時点では製品コード、example、テスト、CI設定を変更しない。OPEN-UI-IT-02の実機12試行にはまだ移行しない。全体100%未達・branch未計測、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持する。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
