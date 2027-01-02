@@ -739,6 +739,12 @@
 - `--branch --include-examples` でsummary・JSON・branch実行回数付きdetail textを生成し、toolchain情報を含む独立artifact `open-decision-probe-branch-coverage` に保存する。テスト仕様§5.2.10にOPEN-UI-PROBE-COV-04〜06の確認条件を記録。
 - 追加jobの実測はCI待ち。nightlyは初回実versionを記録し、0/0を分岐合格扱いしない。MC/DCは未計測、既存stableの追加module3指標100%達成・全体100%未達を維持。製品、example、既存テスト、依存・公開API、旧実機証跡は変更なし。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、develop未マージ。
 
+## Open判断画面 IT-02 nightly初回CI環境エラー（2027-01-02）
+
+- 対象HEAD `3c30b9c3ad445efb4122a734be024ea56f8fe709` の [Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53251399971) 全job PASS、[Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53251400025) はstable job PASS・独立nightly job FAIL。実ログ4環境各421/421、PROBE-UT 14/14、失敗・ignored 0、fmt/Clippy PASS。追加moduleのRegions/Functions/Linesは130/130、11/11、91/91各100%、従来reportも前回同値。
+- nightly job 164909297592は対象HEAD checkout、nightly導入（channel更新日2027-01-02、rustc 1.103.0-nightly commit `8fa4b7bfca30a67e44bb3fd5bb0ce33099975313`、LLVM 23.1.8）、cargo-llvm-cov 0.9.4導入まで成功。環境記録の `sha256sum Cargo.lock` で不存在エラー。その後の計測・テスト・report/branch artifactは未実施。.gitignoreのlock非追跡方針を設計時に見落としたことによる環境準備の失敗。
+- テスト仕様§5.2.11へPROBE-COV-04環境FAIL、05未実施、06未判定を記録。次工程案はlock非追跡方針を維持し、隔離job内で先に生成・SHA/実lock保全、nightly-2027-01-02で再照合の上 `--locked` 計測（承認待ち）。今回はドキュメントのみ、CI設定・製品・example・テスト・依存は未変更。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%未達・branch/MC/DC未計測、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

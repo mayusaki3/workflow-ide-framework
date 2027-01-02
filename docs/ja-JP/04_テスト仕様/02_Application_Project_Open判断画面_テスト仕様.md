@@ -371,6 +371,35 @@ rustc 1.101.0、LLVM 23.1.8、cargo-llvm-cov 0.9.4。追加reportの実ジョブ
 
 `--branch` はunstableであるため、現段階では工具の実動作・分岐数・合否を未確認とする。MC/DCは独立指標で今回計測しない。既存stableの追加moduleのRegions/Functions/Lines各100%達成は維持するが、製品全体の100%要求は未達。今回はCI設定・記録のみ変更し、製品・example・テスト・公開API・依存・旧証跡を変更しない。実機IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証は未完了、develop未マージ。
 
+#### 5.2.11 nightly初回CI結果・Cargo.lock事前生成案（2027-01-02）
+
+対象コミット `3c30b9c3ad445efb4122a734be024ea56f8fe709` の [Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53251399971) は全job成功。[Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53251400025) はstable `coverage` job成功、独立 `probe_branch_coverage` job失敗。
+
+| 環境（job ID） | 結果 |
+|---|---|
+| Windows (164909297631) | 421/421 PASS、PROBE-UT 14/14 |
+| Linux (164909297804) | 421/421 PASS、PROBE-UT 14/14 |
+| macOS (164909297893) | 421/421 PASS、PROBE-UT 14/14 |
+| stable coverage (164909298010) | 421/421 PASS、PROBE-UT 14/14 |
+| fmt (164909297784)・Clippy (164909297403) | PASS |
+| nightly probe_branch_coverage (164909297592) | 環境記録step FAIL、計測未実施 |
+
+stableの各4ログで失敗・ignored 0、既存2 artifact（18446198223・18446572308）のupload成功。追加moduleのRegions 130/130、Functions 11/11、Lines 91/91（各100%）および従来report合計52.57%/57.84%/55.46%は前回と同値。Branches 0/0未計測。
+
+nightly jobのcheckout SHAは上記対象commitに一致。Linux依存、rust-toolchain、cargo-llvm-cov 0.9.4の導入は成功した。rustupログのchannel更新日2027-01-02、rustc 1.103.0-nightly（commit `8fa4b7bfca30a67e44bb3fd5bb0ce33099975313`、commit-date 2027-01-01）、LLVM 23.1.8を確認。計測環境記録の `sha256sum Cargo.lock` が `sha256sum: Cargo.lock: No such file or directory`（exit code 1）で停止したため、同stepの後続version記録、14テスト実行、分岐計測、report、artifactは未実施。テストの期待値不一致、コンパイル失敗、分岐不足ではない。
+
+対象commitの [.gitignore](https://github.com/mayusaki3/workflow-ide-framework/blob/3c30b9c3ad445efb4122a734be024ea56f8fe709/.gitignore) は技術検証用Rust lock filesとして `Cargo.lock` / `**/Cargo.lock` を除外しており、同commitのルートにもCargo.lockは存在しない。初回jobの設計がこの既存方針を見落とし、生成前のファイル存在を前提としたことが原因。
+
+| 検証番号 | 状態 |
+|---|---|
+| OPEN-UI-PROBE-COV-04 | FAIL（環境記録異常。nightlyでのテスト・133条件は未実行） |
+| OPEN-UI-PROBE-COV-05 | 未実施（report/独立artifactなし） |
+| OPEN-UI-PROBE-COV-06 | 未判定（分岐分母・実行数未取得） |
+
+**再検証方針案（承認待ち）**：既存のCargo.lock非追跡方針を維持し、nightlyの隔離job内だけで環境記録前に `cargo generate-lockfile` を実行する。初回のchannel日付に基づく `nightly-2027-01-02` の導入を試み、実compiler commit/LLVMを再照合する。生成されたCargo.lockのSHA-256と実ファイルを独立証跡として保存し、計測時は同toolchainの `--locked` を維持する。解決された依存の整合性を保持するが、Git管理されていないため別job/従来stableと同一依存解決であるとは主張しない。Cargo.lockの追跡化、製品依存変更、既存stable job、製品コード・テストの変更は行わない。生成または工具導入が失敗すれば分岐未計測のままで原因を分離する。利用者承認後に環境準備だけ修正し再CIする。
+
+今回はドキュメント記録のみ。MC/DC未計測、全体100%未達、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
