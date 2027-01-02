@@ -751,6 +751,13 @@
 - `cargo generate-lockfile` をhash取得前に実行、Cargo.lock非空・SHA-256・toolchain情報を計測前の独立artifact `open-decision-probe-branch-environment` に保全。`--locked` 計測後にhash一致を確認、最終branch report artifactにもlock/checksumを同梱。lock非追跡方針・製品依存定義は変更しない。
 - テスト仕様§5.2.12にPROBE-COV-04〜06-R1の再検証条件を記録。nightly実動作は新HEADのCI待ち。既存stableの追加module3指標100%達成・全体100%未達、branch/MC/DC未計測、IT-02〜08・Root異常通知・SAVE-RECOVERY残存検証未完了、develop未マージ。製品・example・既存テスト変更なし。
 
+## Open判断画面 IT-02 nightly分岐再検証合格（2027-01-02）
+
+- 対象HEAD `4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e` の [Coverage](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53257787733)・[Step 1](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53257787758) 全job PASS。stable4実行ログ各421/421、PROBE-UT 14/14、失敗・ignored 0、fmt/Clippy PASS。nightly job 164929554613は14/14、nocaptureの133個subcase ID重複なし・全PASS。
+- nightly-2027-01-02/rustc 1.103.0-nightly commit 8fa4b7bfca30a67e44bb3fd5bb0ce33099975313、LLVM 23.1.8、cargo-llvm-cov 0.9.4。Cargo.lock SHA-256 `86a88062be62fc0008138f78a8abe54c7f64054f9d97374fcb4c7bfd23ab9089`、計測後hash一致。環境artifact 18449686650、branch artifact 18448943246生成・upload成功。
+- 追加module Regions 130/130、Functions 11/11、Lines 91/91、Branches 10/10（全4指標100%）。既存example本体はBranch 6/6だがLine 33.71%、Function 33.33%、Region 29.30%。製品全体のstable reportは従来同値、100%未達・MC/DC未計測を維持。テスト仕様§5.2.13へPROBE-COV-04〜06-R1 PASSを記録。
+- 次工程は利用者承認後、IT-02 Windows実機12試行の独立検証環境準備。IT-01 3/3 PASS、IT-02〜08・Root異常通知・SAVE-RECOVERY残存検証未完了。今回はドキュメントのみ、製品・example・テスト・CI設定変更なし、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

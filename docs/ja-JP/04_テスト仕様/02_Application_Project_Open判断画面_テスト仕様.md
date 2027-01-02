@@ -416,6 +416,51 @@ nightly jobのcheckout SHAは上記対象commitに一致。Linux依存、rust-to
 
 変更はnightly jobの環境・証跡準備および文書のみ。新HEADの実行は未確認であり再CI結果で判定する。従来stableの3指標100%達成・全体100%未達、branch/MC/DC未計測を維持。製品コード・example・既存テスト・Cargo.toml・.gitignore・旧証跡・developは変更なし。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了。
 
+#### 5.2.13 nightly分岐カバレッジ再検証結果（2027-01-02）
+
+対象コミット `4bb2ea6d2c0c11f5f162dc464fa5a5267b6a3f7e` の [Open commit coverage verification](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53257787733) と [Step 1 Framework Sample](https://github.com/mayusaki3/workflow-ide-framework/actions/runs/53257787758) は全job成功。nightly `probe_branch_coverage` job 164929554613の実ログを確認し、前回のlock不存在エラー解消を確認した。
+
+| 環境（job ID） | 結果 |
+|---|---|
+| Windows (164929555132) | 421/421 PASS、PROBE-UT 14/14 |
+| Linux (164929554990) | 421/421 PASS、PROBE-UT 14/14 |
+| macOS (164929555099) | 421/421 PASS、PROBE-UT 14/14 |
+| stable coverage (164929554977) | 421/421 PASS、PROBE-UT 14/14 |
+| fmt (164929554723)・Clippy (164929555085) | PASS |
+| nightly probe_branch_coverage (164929554613) | 14/14 PASS、133/133個別条件PASS |
+
+stableの4実行ログについて失敗・ignored 0を確認。nightlyは `--nocapture` の実ログから133個のsubcase IDを抽出し、重複なし・全PASSを確認した。番号別件数は01=1、02=1、03=6、04=6、05=24、06=12、07=8、08=46、09=3、10=10、11=2、12=4、13=6、14=4で§5.2.4の配置数と一致する。nightlyテスト失敗・ignored 0、先行9 REDは解消済み。
+
+**nightly測定環境・証跡**：
+
+- checkout HEADは上記対象commitと一致。toolchain `nightly-2027-01-02`、rustc 1.103.0-nightly（commit `8fa4b7bfca30a67e44bb3fd5bb0ce33099975313`）、LLVM 23.1.8、Cargo 1.103.0-nightly（02e765c49 2026-12-25）、cargo-llvm-cov 0.9.4。compiler/LLVM照合PASS。
+- Cargo.lockを生成し非空確認、計測前SHA-256 `86a88062be62fc0008138f78a8abe54c7f64054f9d97374fcb4c7bfd23ab9089` を取得。 `--locked` で計測後の `sha256sum --check` は `Cargo.lock: OK`。
+- 計測前環境artifactと計測後branch artifactを独立保存した。実ログ上の生成・upload成功およびAPI上のartifact IDを照合した（ZIP内容の独立再展開・JSON個別レコード再解析ではない）。
+
+| Artifact | ID |
+|---|---:|
+| open-decision-probe-branch-environment | 18449686650 |
+| open-decision-probe-branch-coverage | 18448943246 |
+| open-commit-coverage | 18449069974 |
+| open-commit-coverage-with-examples | 18449294069 |
+
+**nightlyの対象ファイル別計測結果**（実ジョブログのsummary）：
+
+| 対象 | Regions | Functions | Lines | Branches |
+|---|---:|---:|---:|---:|
+| **examples/verify_save_recovery/open_decision_probe.rs** | **130/130 (100%)** | **11/11 (100%)** | **91/91 (100%)** | **10/10 (100%)** |
+| examples/verify_save_recovery.rs（既存example本体） | 80/273 (29.30%) | 7/21 (33.33%) | 90/267 (33.71%) | 6/6 (100%) |
+
+追加moduleは測定された4指標すべて未網羅0。既存example本体のline/function/region未達は区別する。nightlyは検証exampleのみを実行し、総合集計の母集団はstable全ターゲットとは異なる。LLVMの計測対象分岐10/10はMC/DCや全論理経路・全Frameworkの100%を意味しない。stable全ターゲット従来reportはRegions 52.57%・Functions 57.84%・Lines 55.46%（前回同値）、stable追加module3指標100%を維持。
+
+| 検証番号 | 結果 |
+|---|---|
+| OPEN-UI-PROBE-COV-04-R1 | PASS（固定toolchain、lock・環境保全、14テスト/133条件、計測後hash一致） |
+| OPEN-UI-PROBE-COV-05-R1 | PASS（非ゼロ分岐分母、summary/JSON/detail・独立artifact生成） |
+| OPEN-UI-PROBE-COV-06-R1 | PASS（対象新規module Branch 10/10、100%） |
+
+追加検証用Adapterの自動テストと測定可能な4カバレッジ指標は合格。次工程は利用者承認後、§5.2.1〜2に基づくWindows実機OPEN-UI-IT-02の準備（別worktree・target・独立バックアップ、case別12試行の基準・ビルド記録作成）とする。全12試行の画面/操作/Event/保存保全を確認するまではIT-02合格としない。旧IT-01の証跡は変更しない。製品全体100%・MC/DC未達/未計測、IT-03〜08、Root異常通知、SAVE-RECOVERY残存検証未完了。今回はドキュメントのみ更新、develop未マージ。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
