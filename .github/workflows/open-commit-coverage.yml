@@ -34,3 +34,17 @@ jobs:
           name: open-commit-coverage
           path: coverage.json
           if-no-files-found: error
+      # Keep the existing product coverage output separate from examples.
+      - name: Show coverage including examples and missing lines
+        shell: bash
+        run: cargo llvm-cov report --include-examples --show-missing-lines | tee coverage-with-examples.txt
+      - name: Export coverage including examples
+        run: cargo llvm-cov report --include-examples --json --output-path coverage-with-examples.json
+      - name: Upload coverage including examples
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-commit-coverage-with-examples
+          path: |
+            coverage-with-examples.txt
+            coverage-with-examples.json
+          if-no-files-found: error

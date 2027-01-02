@@ -721,6 +721,12 @@
 - 既存reportはRegions 52.57%（5987/11388）、Functions 57.84%（697/1205）、Lines 55.46%（6648/11986）、Branches 0/0未計測。JSON artifact 18445995739 upload成功。exampleのテストは実行されているがreport対象からexamplesが除外されている。cargo-llvm-cov v0.9.4の既定除外と `--include-examples` を公式READMEで確認。追加実装のcoverageは未計測であり100%合格とは扱わない。
 - テスト仕様§5.2.7に記録、次工程は既存reportを維持したCIのexample追加report（A案・推奨）またはWindows隔離計測（B案）の承認。Branchの計測可否・不足テストは別工程。今回ドキュメントのみ変更。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%未達、develop未マージ。
 
+## Open判断画面 IT-02 A案確定・example coverage追加report（2027-01-02）
+
+- §5.2.7のA案を利用者承認、基準HEAD `3881b21d8ac9117834fd0a7021e04a555dce53ca`。一時的なPR検証用 `.github/workflows/open-commit-coverage.yml` の従来計測・report・JSON uploadをそのまま維持し、同じ計測データに `--include-examples` を指定した別reportを追加。missing lines付きテキストとJSONを独立artifact `open-commit-coverage-with-examples` に保存する。既存reportのファイル名・artifact名は変更しない。
+- テスト仕様§5.2.8へOPEN-UI-PROBE-COV-01〜03の確認条件を記録。対象新規moduleの関数・行・regionの分母と未実行箇所を既存example全体・従来製品reportと分離して評価する。branch/MC/DC未計測、全体100%未達を維持。
+- 今回の変更はworkflowおよびドキュメントのみ。新HEADのCI結果は未確認、既存テスト・製品・example・Step 1 workflow・旧実機証跡は変更なし。IT-01 3/3 PASS、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証未完了、develop未マージ。
+
 ## 未確認事項
 
 - 現行developのResource Registry実体、状態型、Panel構造と設計内容の対応。

@@ -309,6 +309,22 @@ JSONのartifact `open-commit-coverage`（18445995739）は生成・upload成功�
 
 この時点では製品コード、example、テスト、CI設定を変更しない。OPEN-UI-IT-02の実機12試行にはまだ移行しない。全体100%未達・branch未計測、IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、develop未マージを維持する。
 
+#### 5.2.8 A案承認・exampleを含む別coverage reportの追加（2027-01-02）
+
+利用者承認に基づき、§5.2.7のA案を採用（B案不採用）。基準PR #8 HEAD `3881b21d8ac9117834fd0a7021e04a555dce53ca`。既存の一時的なPR検証用 `.github/workflows/open-commit-coverage.yml` に限り、以下を追加する。製品コード・example・既存テスト、計測コマンド、従来reportの生成/表示/JSON upload、既存Step 1 workflowは不変。
+
+- 既存 `cargo llvm-cov --all-targets --all-features --no-report` の同一計測データから `cargo llvm-cov report --include-examples --show-missing-lines` を実行し、実ジョブログに出力するとともに `coverage-with-examples.txt` に保存する（明示的なbash shellによりパイプで前段の失敗を隠さない）。
+- `cargo llvm-cov report --include-examples --json --output-path coverage-with-examples.json` を実行。追加artifact `open-commit-coverage-with-examples` にテキストとJSONを保存する。従来artifact `open-commit-coverage`、`coverage.json` と区別し、従来upload後に追加reportを生成する。テストを別途再実行しない。
+- 工具の[公式README v0.9.4](https://github.com/taiki-e/cargo-llvm-cov/blob/v0.9.4/README.md#exclude-file-from-coverage) に従い、examplesの既定除外のみ解除する。追加module `examples/verify_save_recovery/open_decision_probe.rs` のファイル別実行数・分母（関数/行/region）と未実行箇所を評価し、example本体の既存GUI処理・全example合算・従来製品reportの数値とは区別する。branch/MC/DCは今回のstable計測で未計測のまま。
+
+| 検証番号 | 合格・確認条件 |
+|---|---|
+| OPEN-UI-PROBE-COV-01 | 同一HEADのCIで既存407＋新規14テスト全PASS、従来のreportと従来artifact生成成功 |
+| OPEN-UI-PROBE-COV-02 | example追加reportの生成・独立artifact uploadに成功。対象の `open_decision_probe.rs` とexample本体がファイル別reportに存在し、両者を混同せず分母と未実行行を得られる |
+| OPEN-UI-PROBE-COV-03 | 対象moduleの関数・行・regionについてカバレッジを判定する。各100%なら計測済み指標のみ合格とし、不足があれば未網羅箇所を別番号付き補完テストの検討対象として記録する。未計測branch/MC/DCと製品全体100%未達を合格扱いしない |
+
+今回はworkflow追加とその記録まで。追加reportおよび上の検証番号の実行結果は新HEADのCI待ち。恒久CI方針の変更、製品・テスト変更、developへのマージ、実機試行なし。IT-02〜08、Root異常通知、SAVE-RECOVERY残存検証、全体100%要求は未完了。
+
 ## 6. 要件対応（Traceability）
 
 | 要件 | 単体・headless自動テスト | Windows実機 |
